@@ -35,6 +35,7 @@ svg/
 │   ├── FieldPanelCommon.js    colours track red/white for sensor state
 │   └── TurnoutTester / SensorTester / TurnoutToggler   test panels
 └── userPanels/                your panels go here
+    ├── Sample.svg / Sample.js a finished example: passing siding, spur, route buttons
     ├── Template.svg           starter panel: copy this to begin
     ├── Template.js            the script that goes with it
     ├── index.html             a list of your panels (edit it)
@@ -116,6 +117,15 @@ and throw it. If the right turnout moves, your prefix is correct.
 ---
 
 ## 3. Create a panel in Inkscape
+
+### Look at the sample first
+
+`Sample.svg` (with `Sample.js`) is a small finished panel: a main line with a
+passing siding and a spur, three turnouts, six blocks and four route buttons.
+Open it in a browser to see how a working panel behaves, then open it in
+Inkscape and look at the XML Editor (Ctrl+Shift+X) to see the ids, classes and
+`onclick` settings this guide describes. It expects JMRI turnouts numbered 1-3
+and sensors numbered 1-6; anything missing is just ignored.
 
 ### Start from the template
 

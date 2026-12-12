@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  Sample Yard: a small working panel to learn from. It has a passing siding
+  (turnouts 1 and 2), a spur (turnout 3), six blocks (sensors 1-6) and four
+  route buttons. Open it in Inkscape and click around: the XML Editor
+  (Ctrl+Shift+X) shows every id and class described in the README.
+
+  It only does something useful if your JMRI has turnouts numbered 1-3 and
+  sensors numbered 1-6 (for example NT1 and LS1, matching the prefixes you
+  set in PanelCommon.js). Missing ones are simply ignored by JMRI.
+-->
+<svg
+   width="860"
+   height="420"
+   id="svg2"
+   version="1.1"
+   onload="init(evt)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <title id="title1">Sample Yard</title>
+
+  <script xlink:href="../core/ServerComms.js" id="script_serverComms" type="application/ecmascript" />
+  <script xlink:href="../core/PanelCommon.js" id="script_common" type="application/ecmascript" />
+  <script xlink:href="../core/FieldPanelCommon.js" id="script_sensors" type="application/ecmascript" />
+  <script xlink:href="Sample.js" id="script_panelSpecific" type="application/ecmascript" />
+
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#007040"
+     inkscape:document-units="px"
+     showgrid="true">
+    <inkscape:grid type="xygrid" id="grid1" spacingx="10" spacingy="10" empspacing="4" />
+  </sodipodi:namedview>
+
+  <defs id="defs4" />
+
+  <g inkscape:groupmode="layer" inkscape:label="Background" id="backgroundLayer">
+    <rect id="panelBackground" x="0" y="0" width="860" height="420"
+          style="fill:#007040;stroke:none" />
+  </g>
+
+  <g inkscape:groupmode="layer" inkscape:label="Text" id="textLayer">
+    <text id="panelTitle" x="430" y="44" xml:space="preserve"
+          style="font-size:28px;font-family:sans-serif;text-anchor:middle;fill:#ffffff"><tspan id="tspan_title" x="430" y="44">Sample Yard</tspan></text>
+    <text id="panelStatus" x="10" y="410" xml:space="preserve"
+          style="font-size:12px;font-family:sans-serif;fill:#ffffff"><tspan id="tspan_status" x="10" y="410">Panel not initialized</tspan></text>
+  </g>
+
+  <!-- Always-live layer: the route buttons. A button is a rectangle whose
+       onclick calls a function in Sample.js. -->
+  <g inkscape:groupmode="layer" inkscape:label="Industrial Track" id="industrialTrackLayer">
+    <g id="btnSiding">
+      <rect x="40" y="320" width="130" height="30" rx="4" onclick="MainToSidingPath()"
+            style="fill:#404040;stroke:#ffffff;stroke-width:2;cursor:pointer" />
+      <text x="105.0" y="340" xml:space="preserve" pointer-events="none"
+            style="font-size:14px;font-family:sans-serif;fill:#ffffff;text-anchor:middle"><tspan x="105.0" y="340">Main to siding</tspan></text>
+    </g>
+    <g id="btnMain">
+      <rect x="180" y="320" width="130" height="30" rx="4" onclick="SidingToMainPath()"
+            style="fill:#404040;stroke:#ffffff;stroke-width:2;cursor:pointer" />
+      <text x="245.0" y="340" xml:space="preserve" pointer-events="none"
+            style="font-size:14px;font-family:sans-serif;fill:#ffffff;text-anchor:middle"><tspan x="245.0" y="340">Siding to main</tspan></text>
+    </g>
+    <g id="btnSpur">
+      <rect x="320" y="320" width="130" height="30" rx="4" onclick="IntoSpurPath()"
+            style="fill:#404040;stroke:#ffffff;stroke-width:2;cursor:pointer" />
+      <text x="385.0" y="340" xml:space="preserve" pointer-events="none"
+            style="font-size:14px;font-family:sans-serif;fill:#ffffff;text-anchor:middle"><tspan x="385.0" y="340">Into spur</tspan></text>
+    </g>
+    <g id="btnStraight">
+      <rect x="460" y="320" width="130" height="30" rx="4" onclick="SpurToMainPath()"
+            style="fill:#404040;stroke:#ffffff;stroke-width:2;cursor:pointer" />
+      <text x="525.0" y="340" xml:space="preserve" pointer-events="none"
+            style="font-size:14px;font-family:sans-serif;fill:#ffffff;text-anchor:middle"><tspan x="525.0" y="340">Spur to main</tspan></text>
+    </g>
+  </g>
+
+  <!-- Turnouts and block track. Locking the mainline (see the README) fades
+       and disables this whole layer. -->
+  <g inkscape:groupmode="layer" inkscape:label="Mainline Track" id="mainlineTrackLayer">
+    <path id="main1" class="block1" d="M 40,200 H 200" style="fill:none;stroke:#ffffff;stroke-width:10" />
+    <g id="turnout1">
+      <path id="TO1.R" d="M 200,200 L 240,160 H 280" onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="opacity:0.25;fill:none;stroke:#ffffff;stroke-width:10" />
+      <path id="TO1.N" d="M 200,200 H 280" onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="fill:none;stroke:#ffffff;stroke-width:10" />
+    </g>
+    <path id="main2" class="block2" d="M 280,200 H 520" style="fill:none;stroke:#ffffff;stroke-width:10" />
+    <path id="siding" class="block3" d="M 280,160 H 520" style="fill:none;stroke:#ffffff;stroke-width:10" />
+    <g id="turnout2">
+      <path id="TO2.R" d="M 520,160 H 560 L 600,200" onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="opacity:0.25;fill:none;stroke:#ffffff;stroke-width:10" />
+      <path id="TO2.N" d="M 520,200 H 600" onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="fill:none;stroke:#ffffff;stroke-width:10" />
+    </g>
+    <path id="main3" class="block4" d="M 600,200 H 700" style="fill:none;stroke:#ffffff;stroke-width:10" />
+    <g id="turnout3">
+      <path id="TO3.R" d="M 700,200 L 740,240 H 780" onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="opacity:0.25;fill:none;stroke:#ffffff;stroke-width:10" />
+      <path id="TO3.N" d="M 700,200 H 780" onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="fill:none;stroke:#ffffff;stroke-width:10" />
+    </g>
+    <path id="main4" class="block5" d="M 780,200 H 820" style="fill:none;stroke:#ffffff;stroke-width:10" />
+    <path id="spur" class="block6" d="M 780,240 H 820" style="fill:none;stroke:#ffffff;stroke-width:10" />
+  </g>
+
+  <g inkscape:groupmode="layer" inkscape:label="Mainline Panel Links" id="mainlinePanelLinkLayer">
+    <a xlink:href="index.html" id="link_index">
+      <text x="840" y="410" xml:space="preserve" style="font-size:16px;font-family:sans-serif;fill:#ffffff;text-anchor:end;font-style:italic"><tspan x="840" y="410">Panel list</tspan></text>
+    </a>
+  </g>
+
+  <g inkscape:groupmode="layer" inkscape:label="Industrial Panel Links" id="industrialPanelLinkLayer" />
+
+  <g inkscape:groupmode="layer" inkscape:label="Track Names" id="trackNameLayer">
+    <text x="100" y="190" xml:space="preserve" style="font-size:16px;font-family:sans-serif;fill:#ffffff;text-anchor:start"><tspan x="100" y="190">Main</tspan></text>
+    <text x="380" y="150" xml:space="preserve" style="font-size:16px;font-family:sans-serif;fill:#ffffff;text-anchor:start"><tspan x="380" y="150">Siding</tspan></text>
+    <text x="380" y="190" xml:space="preserve" style="font-size:16px;font-family:sans-serif;fill:#ffffff;text-anchor:start"><tspan x="380" y="190">Main</tspan></text>
+    <text x="740" y="270" xml:space="preserve" style="font-size:16px;font-family:sans-serif;fill:#ffffff;text-anchor:start"><tspan x="740" y="270">Spur</tspan></text>
+    <text x="40" y="260" xml:space="preserve" style="font-size:12px;font-family:sans-serif;fill:#ffffff;text-anchor:start"><tspan x="40" y="260">Turnout 1 and 2: passing siding.  Turnout 3: spur.  Blocks 1-6 follow sensors 1-6.</tspan></text>
+  </g>
+
+  <g id="mainlineLockedGroup" visibility="hidden">
+    <text x="430" y="400" xml:space="preserve"
+          style="font-size:20px;font-weight:bold;font-family:sans-serif;text-anchor:middle;fill:#ff3030"><tspan x="430" y="400">MAINLINE LOCKED</tspan></text>
+  </g>
+</svg>
