@@ -7,26 +7,26 @@ set -euo pipefail
 VERSION="${1:-dev}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$HERE")"
-SRC="$REPO/static/web/svg"
+SRC="$REPO/static/svg"
 NAME="panel-server-$VERSION"
 OUT="$REPO/dist/$NAME"
 
 rm -rf "$OUT"
-mkdir -p "$OUT/web/svg/core" "$OUT/web/svg/userPanels"
+mkdir -p "$OUT/svg/core" "$OUT/svg/userPanels"
 
 # Shared code and the three diagnostic panels.
 for f in ServerComms.js PanelCommon.js FieldPanelCommon.js \
          TurnoutTester.js TurnoutTester.svg SensorTester.js SensorTester.svg \
          TurnoutToggler.js TurnoutToggler.svg; do
-  cp "$SRC/core/$f" "$OUT/web/svg/core/$f"
+  cp "$SRC/core/$f" "$OUT/svg/core/$f"
 done
-# The testers live in core/ and hard-code /web/svg/core/ paths; make them
+# The testers live in core/ and hard-code /svg/core/ paths; make them
 # relative so they work wherever the folder is served from.
-sed -i.bak 's#xlink:href="/web/svg/core/#xlink:href="#' "$OUT"/web/svg/core/*.svg
-rm "$OUT"/web/svg/core/*.bak
+sed -i.bak 's#xlink:href="/svg/core/#xlink:href="#' "$OUT"/svg/core/*.svg
+rm "$OUT"/svg/core/*.bak
 
 # Starter template and panel index.
-cp "$HERE"/template/* "$OUT/web/svg/userPanels/"
+cp "$HERE"/template/* "$OUT/svg/userPanels/"
 
 cp "$HERE/README.md" "$OUT/README.md"
 cp "$HERE/LICENSE" "$OUT/LICENSE"

@@ -28,7 +28,7 @@ panels. It does not contain any complete layout panels: you draw your own.
 ## What's in this release
 
 ```
-web/svg/
+svg/
 ├── core/                      shared code: don't edit unless you mean to
 │   ├── ServerComms.js         talks to JMRI over its JSON WebSocket
 │   ├── PanelCommon.js         turnout and sensor behaviour for every panel
@@ -45,10 +45,24 @@ web/svg/
 
 ## 1. Install
 
-1. Find JMRI's preferences folder (the "user files" location; JMRI shows it
-   under **Help ▸ Locations** or **Help ▸ About**, depending on version).
-2. Copy this release's `web` folder into it. If a `web` folder already exists,
-   merge `web/svg` into it.
+Install into JMRI's **preferences folder** (also called the *User Files*
+location), not into the folder where JMRI itself is installed. The program
+folder is replaced whenever you update JMRI; the preferences folder is yours
+and is left alone. JMRI's web server also serves everything in it under the
+URL path `/prefs/`, so no extra setup is needed.
+
+1. Find the preferences folder. The reliable way on every system is in JMRI:
+   **Help ▸ File Locations ▸ User Files Location** (click it to open the
+   folder). The usual places are:
+
+   | System | Usual location |
+   |---|---|
+   | Windows | a folder named `JMRI` under your user folder, often in *Documents* (the JMRI entry in the Start menu also has a **Preferences** shortcut that opens it) |
+   | macOS | `~/Library/Preferences/JMRI/` |
+   | Linux | `~/.jmri/` (a hidden folder in your home directory) |
+
+2. Copy this release's `svg` folder into that folder, so you end up with
+   `.../JMRI/svg/core/` and `.../JMRI/svg/userPanels/`.
 3. In JMRI, open **Preferences ▸ Web Access** (or **Start Up**) and make sure
    the web server is started, then note its port. The default is 12080.
 4. Restart JMRI if you changed the preferences.
@@ -56,7 +70,7 @@ web/svg/
 Then open this in a browser, using your JMRI computer's name or address:
 
 ```
-http://localhost:12080/web/svg/userPanels/index.html
+http://localhost:12080/prefs/svg/userPanels/index.html
 ```
 
 Click **Template**. At the bottom left the panel's status line should read
@@ -69,7 +83,7 @@ reachable from that browser; see [Troubleshooting](#troubleshooting).
 
 ## 2. Tell the panels how your JMRI objects are named
 
-Open `web/svg/core/PanelCommon.js` and look near the top:
+Open `svg/core/PanelCommon.js` and look near the top:
 
 ```js
 var PANEL_TURNOUT_OBJID_PREFIX = "TO";    // what you type in Inkscape
@@ -96,7 +110,7 @@ is what you put in Inkscape. Leave the `PANEL_` values alone unless you want
 different names in your drawings.
 
 You can test this before drawing anything: open
-`http://localhost:12080/web/svg/core/TurnoutTester.svg`, enter a turnout number
+`http://localhost:12080/prefs/svg/core/TurnoutTester.svg`, enter a turnout number
 and throw it. If the right turnout moves, your prefix is correct.
 
 ---
@@ -105,7 +119,7 @@ and throw it. If the right turnout moves, your prefix is correct.
 
 ### Start from the template
 
-1. In `web/svg/userPanels/`, copy `Template.svg` to a new name, such as
+1. In `svg/userPanels/`, copy `Template.svg` to a new name, such as
    `Yard.svg`, and copy `Template.js` to `Yard.js`. (Keep the pair's names
    matching; it makes things easy to follow.)
 2. Open `Yard.svg` in Inkscape.
@@ -294,7 +308,7 @@ something in the drawing isn't quite right.
 
 ## Updating
 
-Replace the files in `web/svg/core/` with the new release's. Your panels are in
+Replace the files in `svg/core/` with the new release's. Your panels are in
 `userPanels/` and aren't touched. Re-apply your two `JMRI_..._PREFIX` edits in
 `PanelCommon.js` afterwards.
 
