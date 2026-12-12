@@ -63,15 +63,8 @@ function addTurntableStateChangeRequest(id)
 
 function setTurntableState(id)
 {
-    var savedStateChangeRequests = stateChangeRequests;
-
-    stateChangeRequests = [];
-    
-    addTurntableStateChangeRequest(id);
-    
-    executePanelStateChangeRequestsLowLevel(stateChangeRequests, false);
-    
-    stateChangeRequests = savedStateChangeRequests;
+    var turnoutAddr = getDCCAddr(id);
+    sendServerRequests([new ServerObject(JMRI_TURNTABLE_OBJID_PREFIX + turnoutAddr, SERVER_TYPE_TURNOUT, 'N')], false);
 }
 
 function getAddrFromTrackNum(trackNum)
@@ -137,7 +130,7 @@ function getPanelSpecificState(serverObject)
         var deviceAddr = getDCCAddr(serverObject.name);
         
         if((deviceAddr >= 800) && (deviceAddr <= 816))
-            return 'R';
+            return new ServerObject(serverObject.name, SERVER_TYPE_TURNOUT, 'R');
     }
     
     return undefined;
@@ -167,8 +160,6 @@ function displayTurntableTrack(trackNum)
             
             if(rotateDeg > 180)
                 rotateDeg = 360 - rotateDeg;
-            
-            var angleRad = angleDeg / 360.0 * 2.0 * Math.PI;
 
             turntableTimeToRotate = rotateDeg / BAYSHORE_TURNTABLE_SPEED + 2;
             
@@ -270,17 +261,7 @@ function getTurntableTrackTransform(trackNum)
 
 function setTurntableMemoryState(trackNum)
 {
-    var savedStateChangeRequests = stateChangeRequests;
-
-    stateChangeRequests = [];
-    
-    var memObj = new ServerObject(JMRI_LASTBAYSHORETURNTABLETRACK, SERVER_TYPE_DISPATCH, trackNum);
-    
-    stateChangeRequests.push(memObj);
-    
-    executePanelStateChangeRequestsLowLevel(stateChangeRequests, false);
-    
-    stateChangeRequests = savedStateChangeRequests;
+    sendServerRequests([new ServerObject(JMRI_LASTBAYSHORETURNTABLETRACK, SERVER_TYPE_DISPATCH, trackNum)], false);
 }
 
 function updateTurntableStatus(decrementAmt)
@@ -351,17 +332,8 @@ function displayTurntableTrackPower(trackNum, powered)
 
 function setTurntableTrackPower(trackNum, powered)
 {
-    var savedStateChangeRequests = stateChangeRequests;
-
-    stateChangeRequests = [];
-    
     var addr = (800 + trackNum - (trackNum > NUM_TURNTABLE_TRACKS ? NUM_TURNTABLE_TRACKS : 0));
-    
-    addTurnoutStateChangeRequest(PANEL_TURNOUT_OBJID_PREFIX + addr, powered ? 'N' : 'R');
-    
-    executePanelStateChangeRequestsLowLevel(stateChangeRequests, false);
-    
-    stateChangeRequests = savedStateChangeRequests;
+    sendServerRequests([createTurnoutStateChangeRequest(PANEL_TURNOUT_OBJID_PREFIX + addr, powered ? 'N' : 'R')], false);
 }
 
 function toggleTurntableTrackPower(trackNum)
@@ -378,15 +350,7 @@ function displayRoundhouseLightsPower(powered)
 
 function setRoundhouseLightsPower(powered)
 {
-    var savedStateChangeRequests = stateChangeRequests;
-
-    stateChangeRequests = [];
-    
-    addTurnoutStateChangeRequest(PANEL_TURNOUT_OBJID_PREFIX + "800", powered ? 'N' : 'R');
-    
-    executePanelStateChangeRequestsLowLevel(stateChangeRequests, false);
-    
-    stateChangeRequests = savedStateChangeRequests;
+    sendServerRequests([createTurnoutStateChangeRequest(PANEL_TURNOUT_OBJID_PREFIX + "800", powered ? 'N' : 'R')], false);
 }
 
 function toggleRoundhouseLightsPower()
@@ -412,7 +376,7 @@ function track2DirectionToggle()
 
 function trackNDirectionToggle(elemID, defaultD, rotatedD)
 {
-    path = svgDocument.getElementById(elemID);
+    var path = svgDocument.getElementById(elemID);
     
     if(path != null)
     {
@@ -427,7 +391,7 @@ function trackNDirectionToggle(elemID, defaultD, rotatedD)
 
 function getTrack1LogicalTrack()
 {
-    path = svgDocument.getElementById(TRACK1DIRECTIONPATH);
+    var path = svgDocument.getElementById(TRACK1DIRECTIONPATH);
     
     if(path != null)
     {
@@ -442,7 +406,7 @@ function getTrack1LogicalTrack()
 
 function getTrack2LogicalTrack()
 {
-    path = svgDocument.getElementById(TRACK2DIRECTIONPATH);
+    var path = svgDocument.getElementById(TRACK2DIRECTIONPATH);
     
     if(path != null)
     {

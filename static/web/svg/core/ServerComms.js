@@ -1,12 +1,12 @@
+var DEBUG = false;
+
 var SOCKET_CONNECTED = "Connected";
 var SOCKET_DISCONNECTED = "Disconnected";
 
 var socketStatus = SOCKET_DISCONNECTED;
 
 var jmriSocket = null;
-var nodeSocket = null;
 
-var NODE_SOCKET_PORT = 3000; 
 var JMRI_SOCKET_PORT = 3000;
 
 // Object types we can send to the server
@@ -26,7 +26,6 @@ var reverseTurnoutStateMap = {"jmri":"4","svg":"R"};
 var onSensorStateMap = {"jmri":"2","svg":"on"};
 var offSensorStateMap = {"jmri":"4","svg":"off"};
 
-var nodeJMRISocketReady;
 var pingTimer = null;
 var reconnectTimer = null;
 var reconnectDelay = 2000;
@@ -72,12 +71,7 @@ function initSocketInstance()
 
     if (socketStatus == SOCKET_DISCONNECTED)
     {
-        // Check for explicit legacy Node socket mode, otherwise default to JMRI WebSocket
-        if (typeof io !== "undefined" && window.location.search.indexOf("useNode") !== -1) {
-            initNodeSocketInstance();
-        } else {
-            initJMRISocketInstance();
-        }
+        initJMRISocketInstance();
     }
 }
 
@@ -150,54 +144,6 @@ function initJMRISocketInstance()
     };   
 }
 
-function initNodeSocketInstance()
-{
-	nodeSocket = io.connect();
-
-    nodeSocket.on('connect', function ()
-    {
-        console.log("connected via Node socket");
-
-        socketStatus = SOCKET_CONNECTED;
-        handleSocketConnect();
-    });
-
-    // on an response from the server, server will send array of updated elements
-    // not all elements will necessarily be on this panel
-    nodeSocket.on('update', function(data)
-    {
-        var msgObj;
-        try {
-            msgObj = JSON.parse(data);
-                    
-            if((msgObj != null) && (msgObj != undefined))
-                handleSocketDataResponse(handleJSONMessage(msgObj));
-            else
-                alert("bad node update: " + data);
-        } catch (e) {
-            debugger;
-        }
-    });
-    
-    nodeSocket.on('nodeJMRISocketStatus', function(data)
-    {
-        if((nodeJMRISocketReady == false) && (data == true))
-            handleSocketConnect();
-        
-        nodeJMRISocketReady = data;
-        
-        updatePanelBackground();
-    });
-    
-    nodeSocket.on('disconnect', function ()
-    {
-        console.log("disconnected from Node socket");
-
-        socketStatus = SOCKET_DISCONNECTED;        
-        handleSocketDisconnect();
-    });
-}
-
 function handleJSONMessage(msgObj)
 {
     var serverObjs = [];
@@ -205,26 +151,26 @@ function handleJSONMessage(msgObj)
     if(msgObj != null)
     {
         var serverItem;
-        
-    	if(msgObj.length == undefined)
+
+        if(!Array.isArray(msgObj))
         {
-    		serverItem = handleJSONObject(msgObj);
-            
+            serverItem = handleJSONObject(msgObj);
+
             if(serverItem != null)
                 serverObjs.push(serverItem);
         }
-    	else if(msgObj.length > 0)
-    	{
-    		for(var i in msgObj)
+        else
+        {
+            for(var i = 0; i < msgObj.length; i++)
             {
-    			serverItem = handleJSONObject(msgObj[i]);
-                
+                serverItem = handleJSONObject(msgObj[i]);
+
                 if(serverItem != null)
                     serverObjs.push(serverItem);
             }
-    	}
+        }
     }
-    
+
     return serverObjs;
 }
 
@@ -251,36 +197,12 @@ function handleJSONObject(msgObj)
         {
             humanReadableMessage = msgObj.data.message + " (code " + msgObj.data.code + ")";
             console.log("server error message: " + humanReadableMessage);
-            
-            if(msgObj.data.code == "404")
-            {
-                var searchTxt = "Unable to access ";
-            
-                if(msgObj.data.message.search(searchTxt) == 0)
-                {
-                    var reducedMsg = msgObj.data.message.replace(searchTxt, "");
-                    
-                    var spaceLoc = reducedMsg.search(" ");
-                    
-                    if(spaceLoc != -1)
-                    {
-                        var type = reducedMsg.substr(0, spaceLoc);
-                        var name = reducedMsg.substr(spaceLoc + 1);
-                        
-                        if(name.charAt(name.length - 1) == ".")
-                            name = name.substr(0, name.length - 1);
-                        
-                        var jsonObj = {"type":type, "data":{"name":name}};
-                    }
-                }
-            }
-            
             setPanelStatus(humanReadableMessage);
         }
         else if(msgObj.type == "turnout")
         {
-            humanReadableMessage = msgObj.data.name + " has state " + msgObj.data.state;
-            console.log("server turnout message: " + humanReadableMessage);
+            if(DEBUG)
+                console.log("server turnout message: " + msgObj.data.name + " has state " + msgObj.data.state);
 
             if(msgObj.data.state == undefinedStateMap.jmri)
                 serverObj = new ServerObject(msgObj.data.name, SERVER_TYPE_TURNOUT);
@@ -291,9 +213,11 @@ function handleJSONObject(msgObj)
         }
         else if(msgObj.type == "sensor")
         {
-            var name = msgObj.data.userName != "" ? msgObj.data.userName : msgObj.data.name;
-            humanReadableMessage = name + " has state " + msgObj.data.state;
-        	console.log("server sensor message: " + humanReadableMessage);
+            if(DEBUG)
+            {
+                var name = msgObj.data.userName != "" ? msgObj.data.userName : msgObj.data.name;
+                console.log("server sensor message: " + name + " has state " + msgObj.data.state);
+            }
 			
 			if(msgObj.data.state == undefinedStateMap.jmri)
 				serverObj = new ServerObject(msgObj.data.name, SERVER_TYPE_SENSOR);
@@ -302,12 +226,13 @@ function handleJSONObject(msgObj)
 			else if (msgObj.data.state == offSensorStateMap.jmri)
 				serverObj = new ServerObject(msgObj.data.name, SERVER_TYPE_SENSOR, offSensorStateMap.svg);
 
-            serverObj.userName = msgObj.data.userName;
+            if(serverObj != null)
+                serverObj.userName = msgObj.data.userName;
         }
         else if(msgObj.type == "memory")
         {
-            humanReadableMessage = msgObj.data.name + " has value " + msgObj.data.value;
-            console.log("server memory message: " + humanReadableMessage);
+            if(DEBUG)
+                console.log("server memory message: " + msgObj.data.name + " has value " + msgObj.data.value);
             
             if(msgObj.data.name.indexOf('IM') == 0)
                 serverObj = new ServerObject(msgObj.data.name.substr(2), SERVER_TYPE_DISPATCH, msgObj.data.value);
@@ -380,7 +305,7 @@ function setValue(objectValue)
 
 function getJMRIObjects()
 {
-    for(var i in supportedTypes)
+    for(var i = 0; i < supportedTypes.length; i++)
         getJMRIObjectsOfType(supportedTypes[i]);
 }
 
@@ -417,7 +342,7 @@ function serverSend(action, dataArray)
 	{
         if((action == SERVER_GET) || (action == SERVER_SET))
         {
-            for(var i in dataArray)
+            for(var i = 0; i < dataArray.length; i++)
             {
                 var jsonStr = null;
                 
@@ -447,11 +372,6 @@ function serverSendRawJSON(jsonStr, action)
 				jmriSocket.send(jsonStr);
 				return;
 			}
-			else if((nodeSocket != null) && (action != null))
-			{
-				nodeSocket.emit(action, jsonStr);
-				return;
-			}
 		}
 	}
 	
@@ -471,14 +391,29 @@ function getAsSetJSONString(serverObj)
         else
             jmriState = undefinedStateMap.jmri;
     
-        return '{"type":"turnout","data":{"name":"' + serverObj.name + '","state":"' + jmriState + '"}, "method":"post"}';
+        return JSON.stringify({
+            type: "turnout",
+            data: { name: serverObj.name, state: String(jmriState) },
+            method: "post"
+        });
     }
     else if (serverObj.type == SERVER_TYPE_SENSOR) {
-        var nameField = serverObj.useUserName ? "userName" : "name";
-        return '{"type":"sensor","data":{"' + nameField + '":"' + serverObj.name + '","state":"' + serverObj.value + '"}, "method":"post"}';
+        var sensorData = { state: String(serverObj.value) };
+        sensorData[serverObj.useUserName ? "userName" : "name"] = serverObj.name;
+        return JSON.stringify({
+            type: "sensor",
+            data: sensorData,
+            method: "post"
+        });
     }
     else if(serverObj.type == SERVER_TYPE_DISPATCH)
-        return '{"type":"memory","data":{"name":"IM' + serverObj.name + '","value":"' + serverObj.value + '"}, "method":"post"}';
+    {
+        return JSON.stringify({
+            type: "memory",
+            data: { name: "IM" + serverObj.name, value: String(serverObj.value) },
+            method: "post"
+        });
+    }
     
     return null;
 }
@@ -486,11 +421,31 @@ function getAsSetJSONString(serverObj)
 function getAsGetJSONString(serverObj)
 {
     if(serverObj.type == SERVER_TYPE_TURNOUT)
-        return '{"type":"turnout","data":{"name":"' + serverObj.name + '"}, "method":"get"}';
+    {
+        return JSON.stringify({
+            type: "turnout",
+            data: { name: serverObj.name },
+            method: "get"
+        });
+    }
     else if(serverObj.type == SERVER_TYPE_SENSOR)
-        return '{"type":"sensor","data":{"name":"' + serverObj.name + '"}, "method":"get"}';
+    {
+        var sensorData = {};
+        sensorData[serverObj.useUserName ? "userName" : "name"] = serverObj.name;
+        return JSON.stringify({
+            type: "sensor",
+            data: sensorData,
+            method: "get"
+        });
+    }
     else if(serverObj.type == SERVER_TYPE_DISPATCH)
-        return '{"type":"memory","data":{"name":"IM' + serverObj.name + '"}, "method":"get"}';
+    {
+        return JSON.stringify({
+            type: "memory",
+            data: { name: "IM" + serverObj.name },
+            method: "get"
+        });
+    }
     
     return null;
 }

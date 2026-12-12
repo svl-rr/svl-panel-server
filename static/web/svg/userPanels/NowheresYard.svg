@@ -27,6 +27,10 @@
      id="script_common"
      type="application/ecmascript" />
   <script
+     xlink:href="NPF.js"
+     type="application/ecmascript"
+     id="script_npf" />
+  <script
      xlink:href="NowheresYard.js"
      type="application/ecmascript"
      id="script_panelSpecific" />

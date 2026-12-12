@@ -6,41 +6,66 @@
 </head>
 <body onload="">
 
-<script src="/web/svg/core/PanelCommon.js"></script>
+<script src="PanelCommon.js"></script>
 
 <script type="text/javascript">
-
-function createTableRowForCookie(cookieNum)
+function createActionButton(label, handler)
 {
-    var cVal = cookiesDefined[cookieNum].getCookie();
-    
-    document.write("<tr>");
-    document.write("<td>" + cookiesDefined[cookieNum].name + "</td>");
-    document.write("<td>" + (cVal == "" ? ">>null<<" : cVal) + "</td>");
-    document.write((cVal == "" ? "<td colspan=" + '"2">' : "<td>") + createCreateCookieButton(cookieNum) + "</td>");
-    document.write((cVal == "" ? "" : "<td>" + createDeleteCookieButton(cookieNum) + "</td>"));
-    document.write("<td>" + cookiesDefined[cookieNum].explanation + "</td>");
-    document.write("</tr>");
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", handler);
+    return button;
 }
 
-function createCreateCookieButton(cookieNum)
+function renderCookieTable()
 {
-    var s = '<button type="button" onclick="cookiesDefined[' + cookieNum + '].setCookie(3650); location=location;">Create</button>';
-    
-    //alert(s);
-    
-    return s;
+    var tbody = document.getElementById("cookieTableBody");
+    tbody.textContent = "";
+
+    for(var i = 0; i < cookiesDefined.length; i++)
+    {
+        (function(cookie) {
+            var cVal = cookie.getCookie();
+            var tr = document.createElement("tr");
+
+            var nameTd = document.createElement("td");
+            nameTd.textContent = cookie.name;
+            tr.appendChild(nameTd);
+
+            var valTd = document.createElement("td");
+            valTd.textContent = (cVal === "" ? ">>null<<" : cVal);
+            tr.appendChild(valTd);
+
+            var createTd = document.createElement("td");
+            if(cVal === "")
+                createTd.colSpan = 2;
+            createTd.appendChild(createActionButton("Create", function() {
+                cookie.setCookie(3650);
+                renderCookieTable();
+            }));
+            tr.appendChild(createTd);
+
+            if(cVal !== "")
+            {
+                var deleteTd = document.createElement("td");
+                deleteTd.appendChild(createActionButton("Delete", function() {
+                    cookie.deleteCookie();
+                    renderCookieTable();
+                }));
+                tr.appendChild(deleteTd);
+            }
+
+            var expTd = document.createElement("td");
+            expTd.textContent = cookie.explanation;
+            tr.appendChild(expTd);
+
+            tbody.appendChild(tr);
+        })(cookiesDefined[i]);
+    }
 }
 
-function createDeleteCookieButton(cookieNum)
-{
-    var s = '<button type="button" onclick="cookiesDefined[' + cookieNum + '].deleteCookie(); location=location;">Delete</button>';
-    
-    //alert(s);
-    
-    return s;
-}
-
+document.addEventListener("DOMContentLoaded", renderCookieTable);
 </script>
 
 <H1>Panel Setup</H1>
@@ -48,18 +73,15 @@ function createDeleteCookieButton(cookieNum)
 This page is used to set up device specific preferences through the use of browser cookies.
 
 <table cellspacing="10">
+<thead>
 <tr>
 <th>Name</th>
 <th>Value</th>
 <th colspan="2">Actions</th>
 <th>Use</th>
 </tr>
-<script>
-    for(var i = 0; i < cookiesDefined.length; i++)
-    {
-        createTableRowForCookie(i);
-    }
-</script>
+</thead>
+<tbody id="cookieTableBody"></tbody>
 </table>
 
 <P>
