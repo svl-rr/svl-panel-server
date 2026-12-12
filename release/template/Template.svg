@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="600"
+   height="400"
+   id="svg2"
+   version="1.1"
+   onload="init(evt)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <title id="title1">Template</title>
+
+  <!-- Scripts. The order matters: ServerComms, then PanelCommon, then the
+       sensor display code, then this panel's own script. -->
+  <script xlink:href="../core/ServerComms.js" id="script_serverComms" type="application/ecmascript" />
+  <script xlink:href="../core/PanelCommon.js" id="script_common" type="application/ecmascript" />
+  <script xlink:href="../core/FieldPanelCommon.js" id="script_sensors" type="application/ecmascript" />
+  <script xlink:href="Template.js" id="script_panelSpecific" type="application/ecmascript" />
+
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#808080"
+     inkscape:document-units="px"
+     showgrid="true">
+    <inkscape:grid type="xygrid" id="grid1" spacingx="10" spacingy="10" empspacing="4" />
+  </sodipodi:namedview>
+
+  <defs id="defs4" />
+
+  <!-- Layers. Inkscape shows these in Layer > Layers and Objects. -->
+
+  <g inkscape:groupmode="layer" inkscape:label="Background" id="backgroundLayer">
+    <rect id="panelBackground" x="0" y="0" width="600" height="400"
+          style="fill:#808080;stroke:none" />
+  </g>
+
+  <g inkscape:groupmode="layer" inkscape:label="Text" id="textLayer">
+    <!-- panelTitle: a text object holding exactly one tspan, with no spaces or
+         line breaks between the tags. The text is the panel's name. -->
+    <text id="panelTitle" x="300" y="40" xml:space="preserve"
+          style="font-size:28px;font-family:sans-serif;text-anchor:middle;fill:#ffffff"><tspan id="tspan_title" x="300" y="40">Template Panel</tspan></text>
+    <!-- panelStatus: shows connection state. Like panelTitle, one text object holding one tspan. -->
+    <text id="panelStatus" x="10" y="390" xml:space="preserve"
+          style="font-size:12px;font-family:sans-serif;fill:#ffffff"><tspan id="tspan_status" x="10" y="390">Panel not initialized</tspan></text>
+  </g>
+
+  <g inkscape:groupmode="layer" inkscape:label="Industrial Track" id="industrialTrackLayer" />
+
+  <g inkscape:groupmode="layer" inkscape:label="Mainline Track" id="mainlineTrackLayer">
+    <!-- Example block: a plain track segment whose class is "block" + the
+         number of JMRI sensor 1. It turns red when that sensor is active. -->
+    <path id="mainLeft" class="block1" d="M 40,200 H 220"
+          style="fill:none;stroke:#ffffff;stroke-width:10" />
+
+    <!-- Example turnout number 1: ONE group holding exactly TWO paths.
+         The first path is the route that is NOT shown at startup (opacity .25),
+         the last path is the route that IS shown. Here the straight route (.N)
+         is last, so the turnout starts out showing "normal". -->
+    <g id="turnout1">
+      <path id="TO1.R" d="M 220,200 L 260,160 H 300"
+            onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="opacity:0.25;fill:none;stroke:#ffffff;stroke-width:10" />
+      <path id="TO1.N" d="M 220,200 H 300"
+            onclick="turnoutSegmentClicked(evt.currentTarget.id)"
+            style="fill:none;stroke:#ffffff;stroke-width:10" />
+    </g>
+
+    <path id="mainRight" class="block2" d="M 300,200 H 560"
+          style="fill:none;stroke:#ffffff;stroke-width:10" />
+    <path id="siding" class="block3" d="M 300,160 H 560"
+          style="fill:none;stroke:#ffffff;stroke-width:10" />
+  </g>
+
+  <g inkscape:groupmode="layer" inkscape:label="Mainline Panel Links" id="mainlinePanelLinkLayer">
+    <!-- A link to another panel: a text object inside an <a> whose href is the
+         other panel's file name. Italic marks it as a link. -->
+    <a xlink:href="Template.svg" id="link_example">
+      <text x="300" y="300" xml:space="preserve"
+            style="font-size:16px;font-style:italic;font-family:sans-serif;text-anchor:middle;fill:#ffffff"><tspan x="300" y="300">Other Panel (edit me)</tspan></text>
+    </a>
+  </g>
+
+  <g inkscape:groupmode="layer" inkscape:label="Industrial Panel Links" id="industrialPanelLinkLayer" />
+
+  <g inkscape:groupmode="layer" inkscape:label="Track Names" id="trackNameLayer">
+    <text x="420" y="190" xml:space="preserve"
+          style="font-size:16px;font-family:sans-serif;fill:#ffffff"><tspan x="420" y="190">Main</tspan></text>
+    <text x="420" y="150" xml:space="preserve"
+          style="font-size:16px;font-family:sans-serif;fill:#ffffff"><tspan x="420" y="150">Siding</tspan></text>
+  </g>
+
+  <!-- Required by PanelCommon.js even if you never lock the mainline. It is
+       hidden unless the JMRI memory MAINLINE_LOCKED is "true". -->
+  <g id="mainlineLockedGroup" visibility="hidden">
+    <text x="300" y="360" xml:space="preserve"
+          style="font-size:20px;font-weight:bold;font-family:sans-serif;text-anchor:middle;fill:#ff3030"><tspan x="300" y="360">MAINLINE LOCKED</tspan></text>
+  </g>
+</svg>
