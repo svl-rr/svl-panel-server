@@ -7,7 +7,7 @@ set -euo pipefail
 VERSION="${1:-dev}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$HERE")"
-SRC="$REPO/static/svg"
+SRC="$REPO/static/web/svg"
 NAME="panel-server-$VERSION"
 OUT="$REPO/dist/$NAME"
 
