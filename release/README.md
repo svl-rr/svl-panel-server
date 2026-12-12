@@ -60,7 +60,7 @@ http://localhost:12080/web/svg/userPanels/index.html
 ```
 
 Click **Template**. At the bottom left the panel's status line should read
-**Panel Ready (connected)**. If it says *disconnected*, JMRI's web server isn't
+**Panel Ready (Connected)**. If it says *disconnected*, JMRI's web server isn't
 reachable from that browser; see [Troubleshooting](#troubleshooting).
 
 > The panels connect back to whatever host and port the page came from, so
@@ -267,7 +267,7 @@ Open `userPanels/index.html` in a text editor and add a line:
 
 Open the panel in a browser and check:
 
-1. The status line ends in `(connected)`.
+1. The status line ends in `(Connected)`.
 2. Each turnout shows the position JMRI says it is in. Throw it in JMRI and the
    panel follows; click it on the panel and JMRI follows.
 3. Each block turns red when its sensor goes active. (Toggle a sensor from
@@ -280,7 +280,7 @@ scripts, so if a code change seems ignored, do a hard reload (Ctrl/Cmd+Shift+R).
 
 | Symptom | Likely cause |
 |---|---|
-| The status line says *disconnected* | JMRI's web server isn't running or can't be reached from this browser; check the port, and that a firewall isn't blocking it. A page opened straight from disk (`file://`) tries `localhost:3000`; serve it from JMRI instead. |
+| The status line says *Disconnected* | JMRI's web server isn't running or can't be reached from this browser; check the port, and that a firewall isn't blocking it. A page opened straight from disk (`file://`) tries `localhost:3000`; serve it from JMRI instead. |
 | The panel is blank, or shows *Panel not initialized* | A script failed. Open the browser's developer console (F12) and read the first error. Usually a missing `panelInitPreSocket`, or a required id (`mainlineTrackLayer`, `mainlineLockedGroup`, `panelStatus`, `panelTitle`) was renamed. |
 | A turnout doesn't move or JMRI says it doesn't exist | The id's number doesn't match a JMRI turnout, or `JMRI_TURNOUT_OBJID_PREFIX` doesn't match your system. Test it with `TurnoutTester.svg`. |
 | A turnout is drawn but ignored | It isn't a group of exactly two paths, the two ids differ in more than the final `N`/`R`, or the ids don't start with `TO` and a number. The console says which. |
