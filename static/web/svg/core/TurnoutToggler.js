@@ -45,7 +45,7 @@ function timerFire()
     
         var delayValue = Number(currentDelayText);
 
-        var currentDelay = validateDelayRange(delayValue);
+        var currentDelay = clampNumber(delayValue, 1, 10);
 
 	toggleCurrentAddress();
 
@@ -87,36 +87,8 @@ function setCurrentAddress(state)
 
 function promptAndSetField(whichObj, message)
 {
-    var currentText = getSVGText(whichObj);
-    
-    var newText = prompt(message, currentText);
-        
-    var value = Number(getDCCAddr(newText));
-    
     if(whichObj == "addrToToggle")
-        value = validateAddrRange(value);
+        promptForNumericField(whichObj, message, 1, 2044);
     else if(whichObj == "toggleDelay")
-	value = validateDelayRange(value);
-    
-    setSVGText(whichObj, "" + value);
-}
-
-function validateAddrRange(inAddr)
-{
-    if(inAddr < 1)
-        return 1;
-    else if(inAddr > 2044)
-        return 2044;
-    else
-        return inAddr;
-}
-
-function validateDelayRange(inDelay)
-{
-    if(inDelay < 1)
-	return 1;
-    else if(inDelay > 10)
-	return 10;
-    else
-	return inDelay;
+        promptForNumericField(whichObj, message, 1, 10);
 }

@@ -20,9 +20,9 @@ function oneAtATimeNextClick()
     var currentValue = Number(getDCCAddr(getSVGText("oneAtATimeCurrent")));
     var endValue = Number(getDCCAddr(getSVGText("oneAtATimeEnd")));
     
-    startValue = validateAddrRange(startValue);
-    currentValue = validateAddrRange(currentValue);
-    endValue = validateAddrRange(endValue);
+    startValue = clampNumber(startValue, 1, 2044);
+    currentValue = clampNumber(currentValue, 1, 2044);
+    endValue = clampNumber(endValue, 1, 2044);
     
     if(endValue > startValue)
     {
@@ -93,8 +93,8 @@ function setAll(state)
     var start = Number(getDCCAddr(getSVGText("setAllStart")));
     var end = Number(getDCCAddr(getSVGText("setAllEnd")));
     
-    start = validateAddrRange(start);
-    end = validateAddrRange(end);
+    start = clampNumber(start, 1, 2044);
+    end = clampNumber(end, 1, 2044);
     
     if(end > start)
     {
@@ -114,23 +114,5 @@ function setAll(state)
 
 function promptAndSetField(whichObj)
 {
-    var currentText = getSVGText(whichObj);
-    
-    var newText = prompt("Enter a turnout number:", currentText);
-        
-    var value = Number(getDCCAddr(newText));
-    
-    value = validateAddrRange(value);
-    
-    setSVGText(whichObj, "" + value);
-}
-
-function validateAddrRange(inAddr)
-{
-    if(inAddr < 1)
-        return 1;
-    else if(inAddr > 2044)
-        return 2044;
-    else
-        return inAddr;
+    promptForNumericField(whichObj, "Enter a turnout number:", 1, 2044);
 }

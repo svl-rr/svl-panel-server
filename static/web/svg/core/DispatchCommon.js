@@ -21,7 +21,8 @@ var ROUTE_AUTHORIZED_NA = "N/A";
 
 var CONFLICTING_MOVEMENT_MSG = "The route selected conflicts with previously authorized movements.";
 
-var dispatchSegmentStates = new Array();
+var dispatchSegmentStates = {};
+var turnoutAuthsByDCCAddr = {};
 
 var nextAuthorizationState = AUTHORIZED_OOS_STATE;
 var nextAuthorizationTrainID = "";
@@ -36,6 +37,58 @@ var UNAUTHORIZED_COLOR = "white";
 
 var alwaysShowTrainID = true;
 
+var AUTHORIZED_TO_OCCUPIED = {};
+AUTHORIZED_TO_OCCUPIED[AUTHORIZED_NB_STATE] = OCCUPIED_NB_STATE;
+AUTHORIZED_TO_OCCUPIED[AUTHORIZED_SB_STATE] = OCCUPIED_SB_STATE;
+AUTHORIZED_TO_OCCUPIED[AUTHORIZED_OOS_STATE] = OCCUPIED_OOS_STATE;
+
+function isOccupiedState(state)
+{
+	return (state == OCCUPIED_NB_STATE) || (state == OCCUPIED_SB_STATE) || (state == OCCUPIED_OOS_STATE);
+}
+
+function ensureNextTrainID()
+{
+	if((nextAuthorizationTrainID == "") || (nextAuthorizationTrainID == " "))
+	{
+		var returnedTrainID = prompt("Enter a train ID", "");
+
+		if((returnedTrainID != null) && (returnedTrainID != "") && (returnedTrainID != " "))
+			nextAuthorizationTrainID = returnedTrainID;
+	}
+
+	return (nextAuthorizationTrainID != null) && (nextAuthorizationTrainID != "") && (nextAuthorizationTrainID != " ");
+}
+
+function enableMultipleTurnoutAuthorizations(normalElemIDs, reverseElemIDs)
+{
+	for(var i = 0; i < normalElemIDs.length; i++)
+	{
+		var panelTurnout = getPanelTurnoutFromElemID(normalElemIDs[i]);
+		if(panelTurnout != null)
+			panelTurnout.allowMultipleNormalAuthorizations = true;
+	}
+
+	for(var i = 0; i < reverseElemIDs.length; i++)
+	{
+		var panelTurnout = getPanelTurnoutFromElemID(reverseElemIDs[i]);
+		if(panelTurnout != null)
+			panelTurnout.allowMultipleReverseAuthorizations = true;
+	}
+}
+
+function registerDispatchSegmentState(entry)
+{
+	dispatchSegmentStates[entry.name] = entry;
+	if(entry.name.indexOf(TURNOUT_AUTH) == 0)
+	{
+		var dccAddr = getDCCAddr(entry.name);
+		if(turnoutAuthsByDCCAddr[dccAddr] == null)
+			turnoutAuthsByDCCAddr[dccAddr] = [];
+		turnoutAuthsByDCCAddr[dccAddr].push(entry);
+	}
+}
+
 /* dispatchInit([Event] evt)
  * Called by PanelCommon.js to initialize dispatching separately
  */
@@ -49,51 +102,33 @@ function dispatchInit(evt)
 		selectionRect.setAttribute("visibility", "hidden");
 		
 	var textElements = getAllObjectsOfTagNameAndID("text", DISPATCHSEGMENT_OBJID_PREFIX + "\\S*TrainLabel");
-	for(var i in textElements)
+	for(var i = 0; i < textElements.length; i++)
 		setSVGText(textElements[i].id, "");
     
     textElements = getAllObjectsOfTagNameAndID("text", "[N|S|O][0-9]+Label");
-	for(var j in textElements)
+	for(var j = 0; j < textElements.length; j++)
 		setStyleSubAttribute(textElements[j], "cursor", "pointer");
     
 	textElements = getAllObjectsOfTagNameAndID("text", "[N|S|O][0-9]+Train");
-	for(var j in textElements)
+	for(var j = 0; j < textElements.length; j++)
     {
 		setSVGText(textElements[j].id, "");
         setStyleSubAttribute(textElements[j], "cursor", "pointer");
     }
 
     var allBlockElements = getAllObjectsOfTagNameAndID("path", DISPATCHSEGMENT_OBJID_PREFIX + "\\d+[A-Z]?");
-
-    // blocksOnPanel is generated in PanelCommon.js.
-    for (var blockNum in blocksOnPanel) {
-    	// class block<blockNum>
-    	var className = "block" + blockNum;
-    	var elements = svgDocument.getElementsByClassName(className);
-    	for (var elementIdx in elements) {
-    		var matchedElement = elements[elementIdx];
-    		if (matchedElement.tagName != "path") {
-    			continue;
-    		}
-    		//allBlockElements.push(matchedElement);
-    	}
-    }
     
-    for(var j in allBlockElements)
+    for(var j = 0; j < allBlockElements.length; j++)
     {
-    	var classList = allBlockElements[j].classList;
-    	for (var c = 0; c < classList.length; c++) {
-    		var clazz = classList[c];
-    	}
         var currentBlockID = BLOCK_AUTH + getDCCAddr(allBlockElements[j].id);
 
         if(getDispatchLocalAuthorization(currentBlockID) == null)
-            dispatchSegmentStates.push({name:currentBlockID, route:ROUTE_AUTHORIZED_NA, state:UNAUTHORIZED_STATE, trainID:UNAUTHORIZED_STATE});
+            registerDispatchSegmentState({name:currentBlockID, route:ROUTE_AUTHORIZED_NA, state:UNAUTHORIZED_STATE, trainID:UNAUTHORIZED_STATE});
     }
 
-    for(var k in turnoutsOnPanel)
+    for(var k = 0; k < turnoutsOnPanel.length; k++)
     {
-        dispatchSegmentStates.push({name:TURNOUT_AUTH + turnoutsOnPanel[k].getInstanceID(), route:ROUTE_AUTHORIZED_NA, state:UNAUTHORIZED_STATE, trainID:UNAUTHORIZED_STATE});
+        registerDispatchSegmentState({name:TURNOUT_AUTH + turnoutsOnPanel[k].getInstanceID(), route:ROUTE_AUTHORIZED_NA, state:UNAUTHORIZED_STATE, trainID:UNAUTHORIZED_STATE});
     }
 }
 
@@ -118,7 +153,7 @@ function setSensorState(sensorID, sensorState)
 		var elem = matchedElements[mIdx];
 		var classesStr = elem.getAttribute("class");
         var classes = classesStr.split(" ");
-        for (var cIdx in classes) {
+        for (var cIdx = 0; cIdx < classes.length; cIdx++) {
             if (classes[cIdx] == 'sensor') {
             	// `elem` has an element ID like "BLOCK174".
             	var elementId = elem.id;
@@ -157,37 +192,18 @@ function setSensorState(sensorID, sensorState)
 function setDispatchSensorState(authName, currentAuthState, sensorID, sensorState)
 {
 	if(sensorState == JMRI_SENSOR_ACTIVE)
-	{        
-		if(currentAuthState == AUTHORIZED_NB_STATE)
+	{
+		var occupiedState = AUTHORIZED_TO_OCCUPIED[currentAuthState];
+		if(occupiedState != null)
 		{
-			updateServerAuthorizationState(authName, null, OCCUPIED_NB_STATE, null);
+			updateServerAuthorizationState(authName, null, occupiedState, null);
 		}
-		else if(currentAuthState == AUTHORIZED_SB_STATE)
-		{
-			updateServerAuthorizationState(authName, null, OCCUPIED_SB_STATE, null);
-		}
-		else if(currentAuthState == AUTHORIZED_OOS_STATE)
-		{
-			updateServerAuthorizationState(authName, null, OCCUPIED_OOS_STATE, null);
-		}
-		else if(currentAuthState == OCCUPIED_NB_STATE)
-		{
-			// do nothing
-		}
-		else if(currentAuthState == OCCUPIED_SB_STATE)
-		{
-			// do nothing
-		}
-		else if(currentAuthState == OCCUPIED_OOS_STATE)
-		{
-			// do nothing
-		}
-		else
+		else if(!isOccupiedState(currentAuthState))
 		{
 			if(authName.indexOf(TURNOUT_AUTH) == 0)
 			{
 				var panelInstance = getPanelTurnoutFromDCCAddr(getDCCAddr(authName));
-		
+
 				if(panelInstance != null)
 					updateServerAuthorizationState(authName, panelInstance.getSVGState(), OCCUPIED_OOS_STATE, "UNAUTHORIZED TRAIN!");
 				else
@@ -199,15 +215,7 @@ function setDispatchSensorState(authName, currentAuthState, sensorID, sensorStat
 	}
 	else if(sensorState == JMRI_SENSOR_INACTIVE)
 	{
-		if(currentAuthState == OCCUPIED_NB_STATE)
-		{
-			updateServerAuthorizationState(authName, ROUTE_AUTHORIZED_NA, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
-		}
-		else if(currentAuthState == OCCUPIED_SB_STATE)
-		{
-			updateServerAuthorizationState(authName, ROUTE_AUTHORIZED_NA, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
-		}
-		else if(currentAuthState == OCCUPIED_OOS_STATE)
+		if(isOccupiedState(currentAuthState))
 		{
 			updateServerAuthorizationState(authName, ROUTE_AUTHORIZED_NA, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
 		}
@@ -241,29 +249,14 @@ function dispatchTurnoutSegmentClicked(elemID)
 	// Current authorized route matches item clicked
 	if(currentAuth.route == getDCCAddrRoute(elemID))
 	{
-		if(currentAuth.state == OCCUPIED_NB_STATE)
+		var occupiedState = AUTHORIZED_TO_OCCUPIED[currentAuth.state];
+		if(isOccupiedState(currentAuth.state))
 		{
 			updateServerAuthorizationState(authorizationName, ROUTE_AUTHORIZED_NA, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
 		}
-		else if(currentAuth.state == OCCUPIED_SB_STATE)
+		else if(occupiedState != null)
 		{
-			updateServerAuthorizationState(authorizationName, ROUTE_AUTHORIZED_NA, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
-		}
-		else if(currentAuth.state == OCCUPIED_OOS_STATE)
-		{
-			updateServerAuthorizationState(authorizationName, ROUTE_AUTHORIZED_NA, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
-		}
-		else if(currentAuth.state == AUTHORIZED_NB_STATE)
-		{
-			updateServerAuthorizationState(authorizationName, null, OCCUPIED_NB_STATE, null);
-		}
-		else if(currentAuth.state == AUTHORIZED_SB_STATE)
-		{
-			updateServerAuthorizationState(authorizationName, null, OCCUPIED_SB_STATE, null);
-		}
-		else if(currentAuth.state == AUTHORIZED_OOS_STATE)
-		{
-			updateServerAuthorizationState(authorizationName, null, OCCUPIED_OOS_STATE, null);
+			updateServerAuthorizationState(authorizationName, null, occupiedState, null);
 		}
 		else
 		{
@@ -282,15 +275,7 @@ function dispatchTurnoutSegmentClicked(elemID)
 		
 		if(allowAuthorization)
 		{
-			if((nextAuthorizationTrainID == "") || (nextAuthorizationTrainID == " "))
-			{
-				var returnedTrainID = prompt("Enter a train ID", "");
-			
-				if((returnedTrainID != null) && (returnedTrainID != "") && (returnedTrainID != " "))
-					nextAuthorizationTrainID = returnedTrainID;
-			}
-			
-			if((nextAuthorizationTrainID != null) && (nextAuthorizationTrainID != "") && (nextAuthorizationTrainID != " "))
+			if(ensureNextTrainID())
 			{
 				updateServerAuthorizationState(authorizationName, getDCCAddrRoute(elemID), nextAuthorizationState, nextAuthorizationTrainID);
 				changeTurnoutRoute(elemID, false);
@@ -314,19 +299,11 @@ function anyTurnoutInstanceAuthorizedOrOccupied(checkOpposing, elemID)
     if(checkOpposing)
         turnoutDirectionToCheck = (turnoutDirectionToCheck == 'R' ? 'N' : 'R');
 
-    for(var i = 0; i < dispatchSegmentStates.length; i++)
+    var turnoutAuths = turnoutAuthsByDCCAddr[getDCCAddr(elemID)] || [];
+    for(var i = 0; i < turnoutAuths.length; i++)
     {
-        if(dispatchSegmentStates[i].name.search(TURNOUT_AUTH) == 0)
-        {
-			if(getDCCAddr(elemID) == getDCCAddr(dispatchSegmentStates[i].name))
-            {
-                if(dispatchSegmentStates[i].route == turnoutDirectionToCheck)
-                {                    
-                    if(dispatchSegmentStates[i].state != UNAUTHORIZED_STATE)
-                        return true;
-                }
-            }
-        }
+        if(turnoutAuths[i].route == turnoutDirectionToCheck && turnoutAuths[i].state != UNAUTHORIZED_STATE)
+            return true;
     }
     
     return false;
@@ -346,52 +323,25 @@ function userClickChangeToNextState(elemID)
     
     var localAuth = getDispatchLocalAuthorization(blockAuthName);
     
-    if(localAuth.state == AUTHORIZED_NB_STATE)
+    var occupiedState = AUTHORIZED_TO_OCCUPIED[localAuth.state];
+    if(occupiedState != null)
     {
         // only used until sensors are implemented in the field. Dispatcher must emulate train movement via radio feedback
-        updateServerAuthorizationState(blockAuthName, null, OCCUPIED_NB_STATE, null);
+        updateServerAuthorizationState(blockAuthName, null, occupiedState, null);
     }
-    else if(localAuth.state == AUTHORIZED_SB_STATE)
-    {
-        // only used until sensors are implemented in the field. Dispatcher must emulate train movement via radio feedback
-        updateServerAuthorizationState(blockAuthName, null, OCCUPIED_SB_STATE, null);
-    }
-    else if(localAuth.state == OCCUPIED_NB_STATE)
-    {
-        // only used until sensors are implemented in the field. Click should be ignored if sensors present
-        updateServerAuthorizationState(blockAuthName, null, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
-    }
-    else if(localAuth.state == OCCUPIED_SB_STATE)
-    {
-        // only used until sensors are implemented in the field. Click should be ignored if sensors present
-        updateServerAuthorizationState(blockAuthName, null, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
-    }
-    else if(localAuth.state == AUTHORIZED_OOS_STATE)
-    {
-        // only used until sensors are implemented in the field. Dispatcher must emulate train movement via radio feedback
-        updateServerAuthorizationState(blockAuthName, null, OCCUPIED_OOS_STATE, null);
-    }
-    else if(localAuth.state == OCCUPIED_OOS_STATE)
+    else if(isOccupiedState(localAuth.state))
     {
         // only used until sensors are implemented in the field. Click should be ignored if sensors present
         updateServerAuthorizationState(blockAuthName, null, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
     }
     else if(localAuth.state == UNAUTHORIZED_STATE)
     {
-		if((nextAuthorizationTrainID == "") || (nextAuthorizationTrainID == " "))
-		{
-			var returnedTrainID = prompt("Enter a train ID", "");
-		
-			if((returnedTrainID != null) && (returnedTrainID != "") && (returnedTrainID != " "))
-				nextAuthorizationTrainID = returnedTrainID;
-		}
-        
-        if((nextAuthorizationTrainID != null) && (nextAuthorizationTrainID != "") && (nextAuthorizationTrainID != " "))
+        if(ensureNextTrainID())
             updateServerAuthorizationState(blockAuthName, null, nextAuthorizationState, nextAuthorizationTrainID);
     }
     else
     {
-        alert("Unexpected dispatch segment state machine error for " + blockAuthName + " in userClickChangeToNextState: " + currentState);
+        alert("Unexpected dispatch segment state machine error for " + blockAuthName + " in userClickChangeToNextState: " + localAuth.state);
         updateServerAuthorizationState(blockAuthName, null, UNAUTHORIZED_STATE, UNAUTHORIZED_STATE);
     }
 }
@@ -400,20 +350,11 @@ function userClickChangeToNextState(elemID)
  */
 function updateServerAuthorizationState(name, route, state, trainID)
 {
-    var newAuthString = (route == null ? ROUTE_AUTHORIZED_NA : route) + ':' + state + ':' + (trainID == null ? UNAUTHORIZED_STATE : trainID);
+    var existing = dispatchSegmentStates[name];
+    var resolvedRoute = route == null ? (existing != null ? existing.route : ROUTE_AUTHORIZED_NA) : route;
+    var resolvedTrainID = trainID == null ? (existing != null ? existing.trainID : UNAUTHORIZED_STATE) : trainID;
+    var newAuthString = resolvedRoute + ':' + state + ':' + resolvedTrainID;
 
-    for(var i = 0; i < dispatchSegmentStates.length; i++)
-    {
-        if(dispatchSegmentStates[i].name == name)
-        {
-        	newAuthString = (route == null ? dispatchSegmentStates[i].route : route) + ':' + state + ':' + (trainID == null ? dispatchSegmentStates[i].trainID : trainID);
-        	
-			serverSet([new ServerObject(name, SERVER_TYPE_DISPATCH, newAuthString)]);
-            
-            return;
-        }
-    }
-        
     serverSet([new ServerObject(name, SERVER_TYPE_DISPATCH, newAuthString)]);
 }
 
@@ -535,38 +476,30 @@ function setDispatchSVGLowLevel(elemID)
 
 function setDispatchLocalAuthorization(name, route, state, trainID)
 {
-    for(var i = 0; i < dispatchSegmentStates.length; i++)
+    var existing = dispatchSegmentStates[name];
+    if(existing != null)
     {
-        if(dispatchSegmentStates[i].name == name)
-        {
-			// Update the new state
-            dispatchSegmentStates[i].state = state;
-			
-			// Update the new route
-			if(route != null)
-	            dispatchSegmentStates[i].route = route;
-			
-			// Only update trainID if it is not null
-			if(trainID != null)
-				dispatchSegmentStates[i].trainID = trainID;
-            
-            return;
-        }
+        // Update the new state
+        existing.state = state;
+
+        // Update the new route
+        if(route != null)
+            existing.route = route;
+
+        // Only update trainID if it is not null
+        if(trainID != null)
+            existing.trainID = trainID;
+
+        return;
     }
-    
-	// Didn't find an entry so create a new one
-    dispatchSegmentStates.push({name:name, route:route, state:state, trainID:trainID});
+
+    // Didn't find an entry so create a new one
+    registerDispatchSegmentState({name:name, route:route, state:state, trainID:trainID});
 }
 
 function getDispatchLocalAuthorization(name)
 {
-    for(var i = 0; i < dispatchSegmentStates.length; i++)
-    {
-        if(dispatchSegmentStates[i].name == name)
-            return dispatchSegmentStates[i];
-    }
-    
-    return null;
+    return dispatchSegmentStates[name] || null;
 }
 
 function clickTrainListLabel(elemID)
@@ -663,18 +596,7 @@ function toggleSelectionMirroringEnabled()
 
 function setServerMirroredSelection(newSelection)
 {
-    //alert("setServerMirroredSelection(" + newSelection + ")");
-
-    var tempStateChangeRequests = stateChangeRequests;
-    
-    stateChangeRequests = new Array();
-    
-    stateChangeRequests.push(new ServerObject(MIRRORED_TRAIN_SELECTION, SERVER_TYPE_DISPATCH, newSelection));
-    
-    if(stateChangeRequests.length > 0)
-        executePanelStateChangeRequests();
-    
-    stateChangeRequests = tempStateChangeRequests;
+    sendServerRequests([new ServerObject(MIRRORED_TRAIN_SELECTION, SERVER_TYPE_DISPATCH, newSelection)], true);
 }
 
 function updateMirroredSelection(newSelection)
@@ -689,20 +611,12 @@ function getTrainIDText(trainIDElemID)
 
 function setTrainIDText(trainIDElemID, trainID)
 {
-    var changed = (getSVGText(trainIDElemID) != setSVGText(trainIDElemID, trainID));
+    var oldTrainID = getSVGText(trainIDElemID);
+    setSVGText(trainIDElemID, trainID);
 
-    if(changed)
+    if(oldTrainID != trainID)
     {
-        var tempStateChangeRequests = stateChangeRequests;
-        
-        stateChangeRequests = new Array();
-        
-        stateChangeRequests.push(new ServerObject(trainIDElemID.substring(0,2), SERVER_TYPE_DISPATCH, trainID));
-        
-        if(stateChangeRequests.length > 0)
-            executePanelStateChangeRequests();
-        
-        stateChangeRequests = tempStateChangeRequests;
+        sendServerRequests([new ServerObject(trainIDElemID.substring(0,2), SERVER_TYPE_DISPATCH, trainID)], true);
     }
 
 	showSelectedAuthorizationElement(trainIDElemID.substring(0, 2));
@@ -777,9 +691,10 @@ function getCommonDispatchStates()
         commonObjs.push(new ServerObject("O" + i, SERVER_TYPE_DISPATCH, getTrainIDText("O" + i + "Train")));
     }
 
-    var blockElements = [];    
+    var blockElements = {};
+    var seenSensors = {};
     var allBlockElements = getAllObjectsOfTagNameAndID("path", DISPATCHSEGMENT_OBJID_PREFIX + "\\d+[A-Z]?");
-	for(var j in allBlockElements)
+    for(var j = 0; j < allBlockElements.length; j++)
     {
         var blockID = DISPATCHSEGMENT_OBJID_PREFIX + getDCCAddr(allBlockElements[j].id);
         if(blockElements[blockID] == undefined)
@@ -788,27 +703,27 @@ function getCommonDispatchStates()
 
     for(var k in blockElements)
     {
-        commonObjs.push(new ServerObject(BLOCK_AUTH + getDCCAddr(blockElements[k]), SERVER_TYPE_DISPATCH, null));
-        sensorObjs.push(new ServerObject(JMRI_SENSOR_OBJID_PREFIX + getDCCAddr(blockElements[k]), SERVER_TYPE_SENSOR, null));
-	}
+        var addr = getDCCAddr(blockElements[k]);
+        commonObjs.push(new ServerObject(BLOCK_AUTH + addr, SERVER_TYPE_DISPATCH, null));
+        var blockSensorName = JMRI_SENSOR_OBJID_PREFIX + addr;
+        if(!seenSensors[blockSensorName])
+        {
+            seenSensors[blockSensorName] = true;
+            sensorObjs.push(new ServerObject(blockSensorName, SERVER_TYPE_SENSOR, null));
+        }
+    }
 
-    for(var m in turnoutsOnPanel)
+    for(var m = 0; m < turnoutsOnPanel.length; m++)
     {
         commonObjs.push(new ServerObject(TURNOUT_AUTH + turnoutsOnPanel[m].getInstanceID(), SERVER_TYPE_DISPATCH, null));
-        
-        var alreadyPresent = false;
-        
-        for(var mm in sensorObjs)
+
+        var turnoutSensorName = JMRI_SENSOR_OBJID_PREFIX + turnoutsOnPanel[m].getDCCID();
+        if(!seenSensors[turnoutSensorName])
         {
-        	alreadyPresent = (sensorObjs[mm].name == JMRI_SENSOR_OBJID_PREFIX + turnoutsOnPanel[m].getDCCID());
-        	
-        	if(alreadyPresent)
-        		break;
+            seenSensors[turnoutSensorName] = true;
+            sensorObjs.push(new ServerObject(turnoutSensorName, SERVER_TYPE_SENSOR, null));
         }
-        
-        if(!alreadyPresent)
-        	sensorObjs.push(new ServerObject(JMRI_SENSOR_OBJID_PREFIX + turnoutsOnPanel[m].getDCCID(), SERVER_TYPE_SENSOR, null));
-	}
+    }
 		
     return commonObjs.concat(sensorObjs);
 }

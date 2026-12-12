@@ -64,6 +64,9 @@ function promptForAddress(displayText, initialValue, maxAddress)
 {
     var newAddr = prompt(displayText, initialValue);
 
+    if((newAddr == null) || (newAddr == ""))
+        return null;
+
     var regExResult = newAddr.match(/[1-9][0-9]*/);
 
     if(newAddr == regExResult)
@@ -71,11 +74,7 @@ function promptForAddress(displayText, initialValue, maxAddress)
         if(Number(newAddr.valueOf()) <= maxAddress)
             return newAddr;
     }
-    else if((newAddr == null) || (newAddr == ""))
-    {
-        return null;
-    }
-    
+
     alert("Only enter a numeric address between 1 and " + maxAddress + " in this field");
     return null;
 }

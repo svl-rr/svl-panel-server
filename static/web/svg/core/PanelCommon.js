@@ -4,12 +4,10 @@ var xmlns="http://www.w3.org/2000/svg";
 var xlinkns="http://www.w3.org/1999/xlink";
 var hrefAttrib = "href";
 
-// Vars for displaying animating the main locked SVG objects
+// Mainline lock state
 var mainlineLocked = false;
-var mainLockTimerID = null;
-var mainLockCounter = 0;
-var mainLockMod = 50;
-var mainLockTimebase = Math.PI*2/mainLockMod;
+var mainlineTrackLayerElem = null;
+var panelStatusTimerID = null;
 
 var SERVER_NAME_DISPATCH_SIGNALING_ENABLED = "SVL_DISPATCH_SIGNALING";
 var dispatchSignalingEnabled = false;
@@ -24,20 +22,18 @@ var JMRI_SENSOR_OBJID_PREFIX = "LS";
 var JMRI_SENSOR_ACTIVE = "on";
 var JMRI_SENSOR_INACTIVE = "off";
 
-// ??
-var SIGNALHEADS = {};
-
 // Disables 2 second setPanelStatus timer
 var debugStringTimerOn = true;
 
 // Enables attempts to accesss server
 var enableServerAccesses = true;
 
-// Object lists
+// Object lists and indexes
 var turnoutsOnPanel = new Array();
+var turnoutsByElemID = {};
+var turnoutsByDCCAddr = {};
 var stateChangeRequests = new Array();
 var blocksOnPanel = {};
-//var signalsOnPanel = new Array();
 
 var MIN_PHYSICAL_TURNOUT_ADDR = 0;
 var MAX_PHYSICAL_TURNOUT_ADDR = 767;
@@ -70,19 +66,9 @@ function changeTurnoutRoute(elemID, allowToggle)
     {
         var turnoutID = getDCCAddrAndMotorSubAddr(elemID);
         var turnoutRoute = getDCCAddrRoute(elemID);
-    
-        var tempStateChangeRequests = stateChangeRequests;
-    
-        stateChangeRequests = [];
-    
-        if(allowToggle && (panelInstance.getSVGState() == turnoutRoute))
-            addTurnoutStateChangeRequest(turnoutID, 'T');               // toggle turnout
-        else
-            addTurnoutStateChangeRequest(turnoutID, turnoutRoute);      // set to explicit route
-        
-        executePanelStateChangeRequests();
-        
-        stateChangeRequests = tempStateChangeRequests;
+        var route = (allowToggle && (panelInstance.getSVGState() == turnoutRoute)) ? 'T' : turnoutRoute;
+
+        sendServerRequests([createTurnoutStateChangeRequest(turnoutID, route)], true);
     }
 }
 
@@ -138,6 +124,8 @@ function PanelTurnout(normalRouteID, divergingRouteID)
 		return;
     }
     
+    this.normalElem = normalElem;
+    this.divergingElem = divergingElem;
     this.successfullyCreated = true;
     
     checkTurnoutOnClick(normalElem);
@@ -148,16 +136,13 @@ function PanelTurnout(normalRouteID, divergingRouteID)
     addElementTitle(normalRouteID, normalRouteID);
     addElementTitle(divergingRouteID, divergingRouteID);
         
-    for(var i in turnoutsOnPanel)
+    var existingTurnouts = turnoutsByDCCAddr[this.getDCCID()] || [];
+    for(var i = 0; i < existingTurnouts.length; i++)
     {
-        var prevPanel = turnoutsOnPanel[i];
-        
-        if(prevPanel.getDCCID() == this.getDCCID())
-        {
-            var lec = svgDocument.getElementById(prevPanel.divergingRouteID).parentNode.lastElementChild;
-            if(getDCCAddrRoute(divergingElem.parentNode.lastElementChild.id) != getDCCAddrRoute(lec.id))
-                console.warn("Multiple turnout instances with DCC addr " + getDCCAddr(divergingRouteID) + " do not have consistent initial conditions. This has been updated during runtime but should be fixed in svg file. ");
-        }
+        var prevPanel = existingTurnouts[i];
+        var lec = prevPanel.divergingElem.parentNode.lastElementChild;
+        if(getDCCAddrRoute(divergingElem.parentNode.lastElementChild.id) != getDCCAddrRoute(lec.id))
+            console.warn("Multiple turnout instances with DCC addr " + getDCCAddr(divergingRouteID) + " do not have consistent initial conditions. This has been updated during runtime but should be fixed in svg file. ");
     }
     
     /*if(console != undefined)
@@ -223,7 +208,7 @@ function checkOpacity(parentElem)
 
 function getSVGState()
 {
-	var normalElem = svgDocument.getElementById(this.normalRouteID);
+    var normalElem = this.normalElem;
     
     if(normalElem != null)
     {
@@ -240,8 +225,8 @@ function getSVGState()
 
 function setSVGState(newRoute)
 {    
-    var normalElem = svgDocument.getElementById(this.normalRouteID);
-    var divergingElem = svgDocument.getElementById(this.divergingRouteID);
+    var normalElem = this.normalElem;
+    var divergingElem = this.divergingElem;
     
     if((normalElem != null) && (divergingElem != null))
     {
@@ -281,28 +266,13 @@ function setSVGState(newRoute)
 
 function getPanelTurnoutFromElemID(elemID)
 {
-    for(var i in turnoutsOnPanel)
-    {
-        var turnoutInstance = turnoutsOnPanel[i];
-        
-        if((turnoutInstance.normalRouteID == elemID) || (turnoutInstance.divergingRouteID == elemID))
-            return turnoutInstance;
-    }
-    
-    return null;
+    return turnoutsByElemID[elemID] || null;
 }
 
 function getPanelTurnoutFromDCCAddr(dccAddr)
 {
-    for(var i in turnoutsOnPanel)
-    {
-        var turnoutInstance = turnoutsOnPanel[i];
-        
-        if(turnoutInstance.getDCCID() == dccAddr)
-            return turnoutInstance;
-    }
-    
-    return null;
+    var list = turnoutsByDCCAddr[dccAddr];
+    return (list && list.length > 0) ? list[0] : null;
 }
 
 /* [String] getInstanceID()
@@ -361,6 +331,19 @@ function getAsServerSensorObject()
     return new ServerObject(JMRI_SENSOR_OBJID_PREFIX + this.id, SERVER_TYPE_SENSOR, null);
 }
 
+function registerBlockSensor(token, source)
+{
+    if(token == null || token.indexOf(PANEL_SENSOR_OBJID_PREFIX) != 0)
+        return;
+
+    var jmriSensorName = token.replace(PANEL_SENSOR_OBJID_PREFIX, "");
+    if(blocksOnPanel[jmriSensorName] != undefined)
+        return;
+
+    console.log("panel monitors sensor " + jmriSensorName + " (" + source + ")");
+    blocksOnPanel[jmriSensorName] = new BlockSensor(jmriSensorName);
+}
+
 /* createPanelTurnout([String] normalRouteElemID, [String] divergingRouteElemID)
  * Creates a new PanelTurnout object and pushes it on to the array of turnouts used by this panel
  */
@@ -369,7 +352,16 @@ function createPanelTurnout(normalRouteElemID, divergingRouteElemID)
     var panelTurnout = new PanelTurnout(normalRouteElemID, divergingRouteElemID);
     
     if(panelTurnout.successfullyCreated == true)
+    {
         turnoutsOnPanel.push(panelTurnout);
+        turnoutsByElemID[normalRouteElemID] = panelTurnout;
+        turnoutsByElemID[divergingRouteElemID] = panelTurnout;
+
+        var dccAddr = panelTurnout.getDCCID();
+        if(turnoutsByDCCAddr[dccAddr] == null)
+            turnoutsByDCCAddr[dccAddr] = [];
+        turnoutsByDCCAddr[dccAddr].push(panelTurnout);
+    }
 }
 
 /* executePathArray([Array] pathArray)
@@ -380,7 +372,7 @@ function executePathArray(pathArray)
 {
     if(pathArray != null)
     {
-        for(var i in pathArray)
+        for(var i = 0; i < pathArray.length; i++)
         {            
             var turnoutAddr = getDCCAddr(pathArray[i]);
             var turnoutRoute = getDCCAddrRoute(pathArray[i]);
@@ -401,15 +393,47 @@ function executePathArray(pathArray)
  *
  * Panel specific code should use this method to build up a list of turnout changes based on what objects the user clicked
  */
-function addTurnoutStateChangeRequest(id, state)
+function createTurnoutStateChangeRequest(id, state)
 {
     var turnoutAddr = getDCCAddr(id);
-    
+
     // resolve toggle request into a specific state
     if(state == 'T')
         state = (getTurnoutState(turnoutAddr) == 'N' ? 'R' : 'N');
 
-	stateChangeRequests.push(new ServerObject(JMRI_TURNOUT_OBJID_PREFIX + turnoutAddr, SERVER_TYPE_TURNOUT, state));
+    return new ServerObject(JMRI_TURNOUT_OBJID_PREFIX + turnoutAddr, SERVER_TYPE_TURNOUT, state);
+}
+
+function addTurnoutStateChangeRequest(id, state)
+{
+    stateChangeRequests.push(createTurnoutStateChangeRequest(id, state));
+}
+
+function sendServerRequests(requests, honorMainlineLock)
+{
+    executePanelStateChangeRequestsLowLevel(requests.slice(), honorMainlineLock);
+}
+
+function clampNumber(value, min, max)
+{
+    if(value < min)
+        return min;
+    if(value > max)
+        return max;
+    return value;
+}
+
+function promptForNumericField(elemID, message, min, max)
+{
+    var currentText = getSVGText(elemID);
+    var newText = prompt(message, currentText);
+
+    if(newText == null)
+        return null;
+
+    var value = clampNumber(Number(getDCCAddr(newText)), min, max);
+    setSVGText(elemID, "" + value);
+    return value;
 }
 
 /* init([Event] evt)
@@ -500,28 +524,13 @@ function init(evt)
             setStyleSubAttribute(elem, "cursor", "pointer");
         }
 
-        if(elem.id.indexOf(PANEL_SENSOR_OBJID_PREFIX) == 0)
-        {
-            //setStyleSubAttribute(elem, "cursor", "crosshair");
-            var jmriSensorName = elem.id.replace(PANEL_SENSOR_OBJID_PREFIX, "");
-            console.log("panel monitors sensor " + jmriSensorName + " (svg id)");
-            blocksOnPanel[jmriSensorName] = new BlockSensor(jmriSensorName, SERVER_TYPE_SENSOR, null);
-        }
+        registerBlockSensor(elem.id, "svg id");
 
         var classStr = elem.getAttribute("class");
         if (classStr != null) {
             var classNames = classStr.split(" ");
             for (var classIdx = 0; classIdx < classNames.length; classIdx++) {
-                var clazz = classNames[classIdx];
-                // TODO: dedupe with above code
-                if (clazz.indexOf(PANEL_SENSOR_OBJID_PREFIX) == 0) {
-                    var jmriSensorName = clazz.replace(PANEL_SENSOR_OBJID_PREFIX, "");
-                    if (blocksOnPanel[jmriSensorName] != undefined) {
-                        continue;
-                    }
-                    console.log("panel monitors sensor " + jmriSensorName + " (svg class)");
-                    blocksOnPanel[jmriSensorName] = new BlockSensor(jmriSensorName, SERVER_TYPE_SENSOR, null);
-                }
+                registerBlockSensor(classNames[classIdx], "svg class");
             }
         }
     }
@@ -540,6 +549,9 @@ function init(evt)
     if(isDispatchPanel())
 		dispatchInit(evt);
     
+    mainlineTrackLayerElem = svgDocument.getElementById("mainlineTrackLayer");
+    injectPanelAnimationStyles();
+
     var panelBackground = svgDocument.getElementById("panelBackground");
     if(panelBackground != null)
     {
@@ -555,21 +567,20 @@ function init(evt)
     updateMainlineStatus();
 	    
 	setPanelStatus("Panel Ready");
-
-    window.setTimeout(function() { handleFlashingSignals(true); }, 1000);
 }
 
-function handleFlashingSignals(flashOn) {
-    var headElements = svgDocument.getElementsByClassName("flashing");
-    for (var headIdx = 0; headIdx < headElements.length; headIdx++) {
-        var headElement = headElements[headIdx];
-        if (flashOn) {
-            setStyleSubAttribute(headElement, "display", "none");
-        } else {
-            setStyleSubAttribute(headElement, "display", "");
-        }
-    }
-    window.setTimeout(function() { handleFlashingSignals(!flashOn); }, 1000);
+function injectPanelAnimationStyles()
+{
+    if(svgDocument == null || svgDocument.rootElement == null || typeof svgDocument.createElementNS !== "function")
+        return;
+
+    var styleElem = svgDocument.createElementNS(xmlns, "style");
+    styleElem.textContent =
+        "@keyframes svl-signal-flash { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }\n" +
+        ".flashing { animation: svl-signal-flash 2s steps(1, end) infinite; }\n" +
+        "@keyframes svl-mainline-lock-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }\n" +
+        "#mainlineLockedGroup[visibility=\"visible\"] { animation: svl-mainline-lock-pulse 3.75s ease-in-out infinite; }";
+    svgDocument.rootElement.insertBefore(styleElem, svgDocument.rootElement.firstChild);
 }
 
 /* handleSocketConnect()
@@ -606,9 +617,9 @@ function handleSocketDataResponse(dataArray)
     }
     
     var undefinedItemsToUpdate = [];
+    var mainlineLockChanged = false;
 
-
-    for(var i in dataArray)
+    for(var i = 0; i < dataArray.length; i++)
     {
         if(dataArray[i].value != undefined)
         {
@@ -624,7 +635,12 @@ function handleSocketDataResponse(dataArray)
             }
             else if((dataArray[i].type == SERVER_TYPE_DISPATCH) && (dataArray[i].name == SERVER_NAME_MAINLINELOCKED))
             {
-                mainlineLocked = (dataArray[i].value == 'true');
+                var newMainlineLocked = (dataArray[i].value == 'true');
+                if(newMainlineLocked !== mainlineLocked)
+                {
+                    mainlineLocked = newMainlineLocked;
+                    mainlineLockChanged = true;
+                }
             }
             else if((dataArray[i].type == SERVER_TYPE_DISPATCH) && (dataArray[i].name == SERVER_NAME_DISPATCH_SIGNALING_ENABLED))
             {
@@ -634,7 +650,7 @@ function handleSocketDataResponse(dataArray)
                     setStyleSubAttribute(bigButtonResults[btnIdx], 'fill', dispatchSignalingEnabled ? 'lime' : 'gray');
                 }
             }
-            else if (dataArray[i].type == SERVER_TYPE_DISPATCH && dataArray[i].name.indexOf("IMSIGNALHEAD") != 0) {
+            else if (dataArray[i].type == SERVER_TYPE_DISPATCH && dataArray[i].name.indexOf("SIGNALHEAD_") == 0 && typeof dataArray[i].value === "string") {
                 // Transform "FLASHING_RED" to "red".
                 var value = dataArray[i].value.replace("FLASHING_", "").toLowerCase();
                 if (value == "dark") {
@@ -648,13 +664,12 @@ function handleSocketDataResponse(dataArray)
                 for (var headIdx = 0; headIdx < headElements.length; headIdx++) {
                     var headElement = headElements[headIdx];
                     setStyleSubAttribute(headElement, "fill", value);
-                    var classesStr = headElement.getAttribute("class");
                     if (dataArray[i].value.indexOf("FLASHING_") == 0) {
-                        headElement.setAttribute("class", classesStr + " flashing");
+                        headElement.classList.add("flashing");
                     } else {
                         // If it was in the middle of a flash, the head may have display=none.
                         setStyleSubAttribute(headElement, "display", "");
-                        headElement.setAttribute("class", classesStr.replace(" flashing", ""));
+                        headElement.classList.remove("flashing");
                     }
                 }
             }
@@ -716,17 +731,10 @@ function handleSocketDataResponse(dataArray)
     if(undefinedItemsToUpdate.length > 0)
         executePanelStateChangeRequestsLowLevel(undefinedItemsToUpdate, false);
     
-    updateMainlineStatus();
+    if(mainlineLockChanged)
+        updateMainlineStatus();
         
     setPanelStatus("Panel Updated");
-}
-
-
-/* handleSocketTime([String] time)
- * Called by ServerComms.js file to update the svg with JMRI fast clock data.  Currently stubbed out.
- */
-function handleSocketTime(time)
-{
 }
 
 /* handleSocketDisconnect()
@@ -744,7 +752,7 @@ function updatePanelBackground()
     var panelBackground = svgDocument.getElementById("panelBackground");
     if(panelBackground != null)
     {
-        if((socketStatus == SOCKET_DISCONNECTED) || (nodeJMRISocketReady == false))
+        if(socketStatus == SOCKET_DISCONNECTED)
             setStyleSubAttribute(panelBackground, "fill", "#700000");
         else
             setStyleSubAttribute(panelBackground, "fill", connectedBackgroundColor);
@@ -818,7 +826,7 @@ function getPanelObjectsToUpdate()
     var parallelGetHash = [];
     
     // Create the array of server items we want an update on...use a parallel hash to find duplicate motor ids and remove them
-    for(var i in turnoutsOnPanel)
+    for(var i = 0; i < turnoutsOnPanel.length; i++)
     {
         var nextObject = turnoutsOnPanel[i].getAsServerObject();
         
@@ -851,7 +859,7 @@ function getPanelObjectsToUpdate()
     {
         var commonDispatchStates = getCommonDispatchStates();
         
-        for(var cds in commonDispatchStates)
+        for(var cds = 0; cds < commonDispatchStates.length; cds++)
             serverGetArray.push(commonDispatchStates[cds]);            
     }
 
@@ -860,7 +868,7 @@ function getPanelObjectsToUpdate()
     {
         var panelSpecificStates = getPanelSpecificStates();
         
-        for(var pss in panelSpecificStates)
+        for(var pss = 0; pss < panelSpecificStates.length; pss++)
             serverGetArray.push(panelSpecificStates[pss]);      
     }
 
@@ -915,13 +923,11 @@ function updateAllObjectsFromServer()
 function setTurnoutState(useElemID, routeText)
 {
     var dccAddr = getDCCAddr(useElemID);
+    var instances = turnoutsByDCCAddr[dccAddr] || [];
     
-    for(var i in turnoutsOnPanel)
+    for(var i = 0; i < instances.length; i++)
     {
-        var turnoutInstance = turnoutsOnPanel[i];
-        
-        if(turnoutInstance.getDCCID() == dccAddr)
-            turnoutInstance.setSVGState(routeText);
+        instances[i].setSVGState(routeText);
     }
 }
 
@@ -950,7 +956,7 @@ function getAllObjectsOfTagNameAndID(matchTagName, matchID)
 {
     var elems = document.getElementsByTagName(matchTagName);
 	var matchList=new Array();
-    for(var i in elems)
+    for(var i = 0; i < elems.length; i++)
 	{
         if(elems[i].id != undefined)
         {
@@ -971,9 +977,10 @@ function getSVGText(elemID)
 		
 	if(textItem != null)
 	{
-		if(textItem == "[object SVGTextElement]")
+		var tag = textItem.tagName ? textItem.tagName.toLowerCase() : "";
+		if(tag === "text")
 			return textItem.firstChild.firstChild.nodeValue;
-		else if(textItem == "[object SVGTSpanElement]")
+		else if(tag === "tspan")
 			return textItem.firstChild.nodeValue;
 	}
 	else
@@ -993,19 +1000,16 @@ function setSVGText(elemID, text)
 	if(textItem != null)
 	{
         var textNode = null;
+        var tag = textItem.tagName ? textItem.tagName.toLowerCase() : "";
         
-		if(textItem == "[object SVGTextElement]")
+		if(tag === "text")
             textNode = textItem.firstChild.firstChild;
-        else if(textItem == "[object SVGTSpanElement]")
+        else if(tag === "tspan")
             textNode = textItem.firstChild;
         
         if(textNode != null)
         {
-            // Following two lines workaround a problem in Safari 6
-            textNode.nodeValue=".";
-            textNode.nodeValue=". ";
-        
-            textNode.nodeValue=text;
+            textNode.nodeValue = text;
             return;
         }
 	}
@@ -1018,31 +1022,42 @@ function setSVGText(elemID, text)
  */
 function setStyleSubAttribute(elem, subAttribName, subAttribValue)
 {
-    var currentStyle = elem.getAttribute("style");
-        
+    if(elem == null)
+        return;
+
+    if(elem.style && typeof elem.style.setProperty === "function")
+    {
+        elem.style.setProperty(subAttribName, subAttribValue);
+        return;
+    }
+
+    var currentStyle = elem.getAttribute("style") || "";
     var nvPairs = currentStyle.split(";");
-    
+    var updatedPairs = [];
     var styleFound = false;
+
     for(var i = 0; i < nvPairs.length; i++)
     {
-        var nv = nvPairs[i].split(":");
-        
-        if(nv[0] == subAttribName)
-        {
-            nvPairs[i] = subAttribName + ":" + subAttribValue;
-            styleFound = true;
+        var pair = nvPairs[i].trim();
+        if(pair === "")
             continue;
+
+        var nv = pair.split(":");
+        if(nv[0].trim() === subAttribName)
+        {
+            updatedPairs.push(subAttribName + ":" + subAttribValue);
+            styleFound = true;
+        }
+        else
+        {
+            updatedPairs.push(pair);
         }
     }
-    
-    if(styleFound == false)
-        nvPairs.push(subAttribName + ":" + subAttribValue);
-    
-    var newStyle = "";
-    for(i = 0; i < nvPairs.length; i++)
-        newStyle = newStyle + nvPairs[i] + ";"
-    
-    elem.setAttribute("style", newStyle);
+
+    if(!styleFound)
+        updatedPairs.push(subAttribName + ":" + subAttribValue);
+
+    elem.setAttribute("style", updatedPairs.join(";"));
 }
 
 /* getStyleSubAttribute([SVGElement] elem, [String] subAttribName)
@@ -1050,18 +1065,31 @@ function setStyleSubAttribute(elem, subAttribName, subAttribValue)
  */
 function getStyleSubAttribute(elem, subAttribName)
 {
+    if(elem == null)
+        return null;
+
+    if(elem.style && typeof elem.style.getPropertyValue === "function")
+    {
+        var propVal = elem.style.getPropertyValue(subAttribName);
+        return propVal === "" ? null : propVal;
+    }
+
     var currentStyle = elem.getAttribute("style");
-    
+    if(currentStyle == null)
+        return null;
+
     var nvPairs = currentStyle.split(";");
-    
     for(var i = 0; i < nvPairs.length; i++)
     {
-        var nv = nvPairs[i].split(":");
-        
-        if(nv[0] == subAttribName)
-            return nv[1];
+        var pair = nvPairs[i].trim();
+        if(pair === "")
+            continue;
+
+        var nv = pair.split(":");
+        if(nv[0].trim() === subAttribName)
+            return nv[1] != null ? nv[1].trim() : null;
     }
-    
+
     return null;
 }
 
@@ -1070,20 +1098,34 @@ function getStyleSubAttribute(elem, subAttribName)
  */
 function removeStyleSubAttribute(elem, subAttribName)
 {
-    var currentStyle = elem.getAttribute("style");
-    
-    var nvPairsO = currentStyle.split(";");
-    var nvPairsN = "";
-    
-    for(var i = 0; i < nvPairsO.length; i++)
+    if(elem == null)
+        return;
+
+    if(elem.style && typeof elem.style.removeProperty === "function")
     {
-        var nv = nvPairsO[i].split(":");
-        
-        if(nv[0] != subAttribName)
-            nvPairsN = nvPairsN + nvPairsO[i] + ";";
+        elem.style.removeProperty(subAttribName);
+        return;
     }
-    
-   elem.setAttribute("style", nvPairsN);
+
+    var currentStyle = elem.getAttribute("style");
+    if(currentStyle == null)
+        return;
+
+    var nvPairs = currentStyle.split(";");
+    var updatedPairs = [];
+
+    for(var i = 0; i < nvPairs.length; i++)
+    {
+        var pair = nvPairs[i].trim();
+        if(pair === "")
+            continue;
+
+        var nv = pair.split(":");
+        if(nv[0].trim() !== subAttribName)
+            updatedPairs.push(pair);
+    }
+
+    elem.setAttribute("style", updatedPairs.join(";"));
 }
 
 /* setPanelStatus([String] text)
@@ -1095,9 +1137,16 @@ function setPanelStatus(text)
 	var textItem = svgDocument.getElementById("panelStatus");
 	if(textItem != null)
 	{
+		if(panelStatusTimerID != null)
+		{
+			clearTimeout(panelStatusTimerID);
+			panelStatusTimerID = null;
+		}
+
 		if(debugStringTimerOn && (text != "Panel Ready") && (socketStatus == SOCKET_CONNECTED))
 		{
-			window.setTimeout(function() {
+			panelStatusTimerID = window.setTimeout(function() {
+				panelStatusTimerID = null;
 				if(socketStatus == SOCKET_CONNECTED)
 					setPanelStatus("Panel Ready");
 			}, 2000);
@@ -1136,39 +1185,6 @@ function getPanelSVGTextTitle()
     return "Untitled";
 }
 
-/* [String] getPanelMetadataTitle()
- * Returns the panel title as defined by the SVG file's metadata:RDF:Work:title tag
- */
-function getPanelMetadataTitle()
-{    
-    var elems = document.getElementsByTagName("Work");
-
-    if(elems != null)
-    {
-        for(var j = 0; j < elems.length; j++)
-        {
-            for(var i = 0; i < elems[j].childNodes.length; i++)
-            {
-                if(elems[j].childNodes[i] == '[object Element]')
-                {
-                    if((elems[j].childNodes[i].nodeName == "dc:title") && (elems[j].childNodes[i].firstChild != null))
-                        return elems[j].childNodes[i].firstChild.nodeValue;
-                }
-            }
-        }
-    }
-    
-    return null;
-}
-
-/* [String] getPanelDocumentTitle()
- * Returns the document title
- */
-function getPanelDocumentTitle()
-{    
-    return getElementTitle("title1");
-}
-
 /* [String] setPanelDocumentTitle([String] newTitle)
  * Sets the document title
  */
@@ -1189,8 +1205,9 @@ function getElementTitleObj(elemID)
         
     for(var i = 0; i < elem.childNodes.length; i++)
     {
-        if(elem.childNodes[i] == '[object SVGTitleElement]')
-            return elem.childNodes[i];
+        var child = elem.childNodes[i];
+        if(child.tagName && child.tagName.toLowerCase() === "title")
+            return child;
     }
     
     return null;
@@ -1295,8 +1312,6 @@ function updateMainlineStatus()
 
     disablePanelLayer("mainlinePanelLinkLayer", cookiesDefined[0].isSet() && disableLayer);
     disablePanelLayer("industrialPanelLinkLayer", cookiesDefined[1].isSet() && disableLayer);
-
-    updateMainlineLockGroup();
 }
 
 function disablePanelLayer(layerName, disable)
@@ -1314,34 +1329,6 @@ function disablePanelLayer(layerName, disable)
         {
             panelLinkLayer.setAttribute("pointer-events", "visiblePainted");
             panelLinkLayer.setAttribute("style", "opacity:1.0");
-        }
-    }
-}
-
-/* updateMainlineLockGroup()
- * Animates opacity of the mainlineLockGroup objects to a sine wave function, between 50 and 100% opacity
- */
-function updateMainlineLockGroup()
-{
-	var mainlineLockGroup = svgDocument.getElementById("mainlineLockedGroup");
-
-	if(mainlineLockGroup.getAttribute("visibility") == "visible")
-	{
-        // if visible, animate opacity of the lock group
-		mainLockCounter = (mainLockCounter + 1) % mainLockMod;
-		mainlineLockGroup.setAttribute("style", "opacity:" + (0.75 + 0.25*Math.sin(mainLockTimebase*mainLockCounter)));
-		
-        // If timer isn't currently set, set it now to start animation
-        if(mainLockTimerID == null)
-            mainLockTimerID = window.setInterval("updateMainlineLockGroup()", 75);
-	}
-    else
-    {
-        // if hidden, no reason to continue to evaluate animation code.  Turn off interval timer
-        if(mainLockTimerID != null)
-        {
-            clearInterval(mainLockTimerID);
-            mainLockTimerID = null;
         }
     }
 }
@@ -1382,20 +1369,14 @@ function isMainlineTurnout(obj)
 }
 
 /* [boolean] isOnMainlineLayer([SVGElement] obj)
- * Recursive function to determine if SVGElement is on the mainline layer. Searches parents until either the mainline track
- * layer object is found or the svg document itself is found.
+ * Determines if SVGElement is inside the mainline track layer.
  */
 function isOnMainlineLayer(obj)
 {
-	var mainlineTrackLayer = svgDocument.getElementById("mainlineTrackLayer");
-	
-	if((mainlineTrackLayer != null) && (obj == mainlineTrackLayer))
-		return true;
-	
-	if((obj == svgDocument) || (obj == null))
-		return false;
-		
-	return isOnMainlineLayer(obj.parentNode);
+    if(mainlineTrackLayerElem == null && svgDocument != null)
+        mainlineTrackLayerElem = svgDocument.getElementById("mainlineTrackLayer");
+
+    return (mainlineTrackLayerElem != null && obj != null) ? mainlineTrackLayerElem.contains(obj) : false;
 }
 
 /* [String] getPanelObjType([String] objID)
@@ -1475,7 +1456,7 @@ function getDCCAddrRoute(objID)
                     return 'N';
                 
                 if((route == 'T') || (route == 't'))
-                    return 't';
+                    return 'T';
             }
         }
     }
