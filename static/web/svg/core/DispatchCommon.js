@@ -23,6 +23,11 @@ var CONFLICTING_MOVEMENT_MSG = "The route selected conflicts with previously aut
 
 var dispatchSegmentStates = {};
 var turnoutAuthsByDCCAddr = {};
+var dispatchBlockElemIDsByNum = {};
+
+var REGEX_TRAIN_LABEL = /^BLOCK\S*TrainLabel/;
+var REGEX_NSO_LABEL = /^[NSO][0-9]+Label/;
+var REGEX_NSO_TRAIN = /^[NSO][0-9]+Train/;
 
 var nextAuthorizationState = AUTHORIZED_OOS_STATE;
 var nextAuthorizationTrainID = "";
@@ -34,6 +39,15 @@ var AUTHORIZED_COLOR = "#00ff00";
 var OCCUPIED_COLOR = "#ff0000";
 var OOS_COLOR = "#0000ff";
 var UNAUTHORIZED_COLOR = "white";
+
+var DISPATCH_DEFAULT_STYLE = { stroke: UNAUTHORIZED_COLOR, markerStart: null, markerEnd: null };
+var DISPATCH_STATE_STYLES = {};
+DISPATCH_STATE_STYLES[AUTHORIZED_OOS_STATE] = { stroke: OOS_COLOR, markerStart: null, markerEnd: null };
+DISPATCH_STATE_STYLES[AUTHORIZED_NB_STATE] = { stroke: AUTHORIZED_COLOR, markerStart: null, markerEnd: "url(#TriangleAuthNBMarker)" };
+DISPATCH_STATE_STYLES[AUTHORIZED_SB_STATE] = { stroke: AUTHORIZED_COLOR, markerStart: "url(#TriangleAuthSBMarker)", markerEnd: null };
+DISPATCH_STATE_STYLES[OCCUPIED_NB_STATE] = { stroke: OCCUPIED_COLOR, markerStart: null, markerEnd: "url(#TriangleOccupiedNBMarker)" };
+DISPATCH_STATE_STYLES[OCCUPIED_SB_STATE] = { stroke: OCCUPIED_COLOR, markerStart: "url(#TriangleOccupiedSBMarker)", markerEnd: null };
+DISPATCH_STATE_STYLES[OCCUPIED_OOS_STATE] = { stroke: OCCUPIED_COLOR, markerStart: null, markerEnd: null };
 
 var alwaysShowTrainID = true;
 
@@ -100,27 +114,41 @@ function dispatchInit(evt)
 		alert("Train ID selection rect could not be found in dispatchInit()!");
 	else
 		selectionRect.setAttribute("visibility", "hidden");
-		
-	var textElements = getAllObjectsOfTagNameAndID("text", DISPATCHSEGMENT_OBJID_PREFIX + "\\S*TrainLabel");
-	for(var i = 0; i < textElements.length; i++)
-		setSVGText(textElements[i].id, "");
-    
-    textElements = getAllObjectsOfTagNameAndID("text", "[N|S|O][0-9]+Label");
-	for(var j = 0; j < textElements.length; j++)
-		setStyleSubAttribute(textElements[j], "cursor", "pointer");
-    
-	textElements = getAllObjectsOfTagNameAndID("text", "[N|S|O][0-9]+Train");
-	for(var j = 0; j < textElements.length; j++)
-    {
-		setSVGText(textElements[j].id, "");
-        setStyleSubAttribute(textElements[j], "cursor", "pointer");
-    }
+
+	var allTextElements = svgDocument.getElementsByTagName("text");
+	for(var i = 0; i < allTextElements.length; i++)
+	{
+		var textElem = allTextElements[i];
+		var textID = textElem.id;
+		if(!textID)
+			continue;
+
+		if(REGEX_TRAIN_LABEL.test(textID))
+		{
+			setSVGText(textID, "");
+		}
+		else if(REGEX_NSO_LABEL.test(textID))
+		{
+			setStyleSubAttribute(textElem, "cursor", "pointer");
+		}
+		else if(REGEX_NSO_TRAIN.test(textID))
+		{
+			setSVGText(textID, "");
+			setStyleSubAttribute(textElem, "cursor", "pointer");
+		}
+	}
 
     var allBlockElements = getAllObjectsOfTagNameAndID("path", DISPATCHSEGMENT_OBJID_PREFIX + "\\d+[A-Z]?");
     
     for(var j = 0; j < allBlockElements.length; j++)
     {
-        var currentBlockID = BLOCK_AUTH + getDCCAddr(allBlockElements[j].id);
+        var blockElemID = allBlockElements[j].id;
+        var blockNum = getDCCAddr(blockElemID);
+        var currentBlockID = BLOCK_AUTH + blockNum;
+
+        if(dispatchBlockElemIDsByNum[blockNum] == null)
+            dispatchBlockElemIDsByNum[blockNum] = [];
+        dispatchBlockElemIDsByNum[blockNum].push(blockElemID);
 
         if(getDispatchLocalAuthorization(currentBlockID) == null)
             registerDispatchSegmentState({name:currentBlockID, route:ROUTE_AUTHORIZED_NA, state:UNAUTHORIZED_STATE, trainID:UNAUTHORIZED_STATE});
@@ -382,16 +410,25 @@ function setDispatchAuthorization(name, route, state, trainID)
         var blockNum = getDCCAddr(name);
         
         setDispatchLocalAuthorization(BLOCK_AUTH + blockNum, route, state, trainID);
-    
-        setDispatchSVGLowLevel(DISPATCHSEGMENT_OBJID_PREFIX + blockNum);
-    
-        var nextSubBlock = 'A';
-        var success = setDispatchSVGLowLevel(DISPATCHSEGMENT_OBJID_PREFIX + blockNum + nextSubBlock);
-        while(success)
+
+        var cachedElemIDs = dispatchBlockElemIDsByNum[blockNum];
+        if(cachedElemIDs != null)
         {
-            nextSubBlock = String.fromCharCode(nextSubBlock.charCodeAt(0) + 1);
-		
-            success = setDispatchSVGLowLevel(DISPATCHSEGMENT_OBJID_PREFIX + blockNum + nextSubBlock);
+            for(var i = 0; i < cachedElemIDs.length; i++)
+                setDispatchSVGLowLevel(cachedElemIDs[i]);
+        }
+        else
+        {
+            setDispatchSVGLowLevel(DISPATCHSEGMENT_OBJID_PREFIX + blockNum);
+
+            var nextSubBlock = 'A';
+            var success = setDispatchSVGLowLevel(DISPATCHSEGMENT_OBJID_PREFIX + blockNum + nextSubBlock);
+            while(success)
+            {
+                nextSubBlock = String.fromCharCode(nextSubBlock.charCodeAt(0) + 1);
+
+                success = setDispatchSVGLowLevel(DISPATCHSEGMENT_OBJID_PREFIX + blockNum + nextSubBlock);
+            }
         }
     }
 }
@@ -413,48 +450,16 @@ function setDispatchSVGLowLevel(elemID)
 	var elemIDTextTrainID = elemID + "TrainLabel";
 	var elemTextTrainID = svgDocument.getElementById(elemIDTextTrainID);
 
-    if(localAuth.state == AUTHORIZED_OOS_STATE)
-    {
-        setStyleSubAttribute(elem, "stroke", OOS_COLOR);
-        removeStyleSubAttribute(elem, "marker-start");
-        removeStyleSubAttribute(elem, "marker-end");
-    }
-    else if(localAuth.state == AUTHORIZED_NB_STATE)
-    {
-        setStyleSubAttribute(elem, "stroke", AUTHORIZED_COLOR);
-        setStyleSubAttribute(elem, "marker-end", "url(#TriangleAuthNBMarker)");
-        removeStyleSubAttribute(elem, "marker-start");
-    }
-    else if(localAuth.state == AUTHORIZED_SB_STATE)
-    {
-        setStyleSubAttribute(elem, "stroke", AUTHORIZED_COLOR);
-        removeStyleSubAttribute(elem, "marker-end");
-        setStyleSubAttribute(elem, "marker-start", "url(#TriangleAuthSBMarker)");
-    }
-	else if(localAuth.state == OCCUPIED_NB_STATE)
-    {
-        setStyleSubAttribute(elem, "stroke", OCCUPIED_COLOR);
-        setStyleSubAttribute(elem, "marker-end", "url(#TriangleOccupiedNBMarker)");
-        removeStyleSubAttribute(elem, "marker-start");
-    }
-	else if(localAuth.state == OCCUPIED_SB_STATE)
-    {
-        setStyleSubAttribute(elem, "stroke", OCCUPIED_COLOR);
-        removeStyleSubAttribute(elem, "marker-end");
-        setStyleSubAttribute(elem, "marker-start", "url(#TriangleOccupiedSBMarker)");
-    }
-    else if(localAuth.state == OCCUPIED_OOS_STATE)
-    {
-        setStyleSubAttribute(elem, "stroke", OCCUPIED_COLOR);
-        removeStyleSubAttribute(elem, "marker-start");
-        removeStyleSubAttribute(elem, "marker-end");
-    }
+    var styleSpec = DISPATCH_STATE_STYLES[localAuth.state] || DISPATCH_DEFAULT_STYLE;
+    setStyleSubAttribute(elem, "stroke", styleSpec.stroke);
+    if(styleSpec.markerStart != null)
+        setStyleSubAttribute(elem, "marker-start", styleSpec.markerStart);
     else
-    {
-        setStyleSubAttribute(elem, "stroke", UNAUTHORIZED_COLOR);
         removeStyleSubAttribute(elem, "marker-start");
+    if(styleSpec.markerEnd != null)
+        setStyleSubAttribute(elem, "marker-end", styleSpec.markerEnd);
+    else
         removeStyleSubAttribute(elem, "marker-end");
-    }
 
     if(elemTextTrainID != null)
     {
@@ -691,25 +696,43 @@ function getCommonDispatchStates()
         commonObjs.push(new ServerObject("O" + i, SERVER_TYPE_DISPATCH, getTrainIDText("O" + i + "Train")));
     }
 
-    var blockElements = {};
     var seenSensors = {};
-    var allBlockElements = getAllObjectsOfTagNameAndID("path", DISPATCHSEGMENT_OBJID_PREFIX + "\\d+[A-Z]?");
-    for(var j = 0; j < allBlockElements.length; j++)
+    var cachedBlockNums = Object.keys(dispatchBlockElemIDsByNum);
+    if(cachedBlockNums.length > 0)
     {
-        var blockID = DISPATCHSEGMENT_OBJID_PREFIX + getDCCAddr(allBlockElements[j].id);
-        if(blockElements[blockID] == undefined)
-            blockElements[blockID] = blockID;
-    }
-
-    for(var k in blockElements)
-    {
-        var addr = getDCCAddr(blockElements[k]);
-        commonObjs.push(new ServerObject(BLOCK_AUTH + addr, SERVER_TYPE_DISPATCH, null));
-        var blockSensorName = JMRI_SENSOR_OBJID_PREFIX + addr;
-        if(!seenSensors[blockSensorName])
+        for(var b = 0; b < cachedBlockNums.length; b++)
         {
-            seenSensors[blockSensorName] = true;
-            sensorObjs.push(new ServerObject(blockSensorName, SERVER_TYPE_SENSOR, null));
+            var addr = cachedBlockNums[b];
+            commonObjs.push(new ServerObject(BLOCK_AUTH + addr, SERVER_TYPE_DISPATCH, null));
+            var blockSensorName = JMRI_SENSOR_OBJID_PREFIX + addr;
+            if(!seenSensors[blockSensorName])
+            {
+                seenSensors[blockSensorName] = true;
+                sensorObjs.push(new ServerObject(blockSensorName, SERVER_TYPE_SENSOR, null));
+            }
+        }
+    }
+    else
+    {
+        var blockElements = {};
+        var allBlockElements = getAllObjectsOfTagNameAndID("path", DISPATCHSEGMENT_OBJID_PREFIX + "\\d+[A-Z]?");
+        for(var j = 0; j < allBlockElements.length; j++)
+        {
+            var blockID = DISPATCHSEGMENT_OBJID_PREFIX + getDCCAddr(allBlockElements[j].id);
+            if(blockElements[blockID] == undefined)
+                blockElements[blockID] = blockID;
+        }
+
+        for(var k in blockElements)
+        {
+            var addr = getDCCAddr(blockElements[k]);
+            commonObjs.push(new ServerObject(BLOCK_AUTH + addr, SERVER_TYPE_DISPATCH, null));
+            var blockSensorName = JMRI_SENSOR_OBJID_PREFIX + addr;
+            if(!seenSensors[blockSensorName])
+            {
+                seenSensors[blockSensorName] = true;
+                sensorObjs.push(new ServerObject(blockSensorName, SERVER_TYPE_SENSOR, null));
+            }
         }
     }
 

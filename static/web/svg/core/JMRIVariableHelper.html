@@ -6,30 +6,37 @@
 </head>
 <body onload="initSocketInstance();">
 
-<script src="/web/svg/core/ServerComms.js"></script>
+<H1>JMRI SVG Variable Helper</H1>
+<p>This page is used to help identify unused or unmatched variables specified in the static JMRI tables.</p>
+<div id="variableHelperOutput">
+	<p>The script has not been able to connect to the JMRI server.</p>
+</div>
+<p><a href="/web/svg/">Return to Top</a></p>
+
+<script src="ServerComms.js"></script>
+<script src="PanelCommon.js"></script>
 
 <script type="text/javascript">
-
-var validServerObjs = [];
+var validServerObjs = {};
 
 function handleSocketConnect()
 {
-    getJMRIObjectsOfType(SERVER_TYPE_TURNOUT);
-    getJMRIObjectsOfType(SERVER_TYPE_SENSOR);
-    getJMRIObjectsOfType(SERVER_TYPE_DISPATCH);
+	getJMRIObjectsOfType(SERVER_TYPE_TURNOUT);
+	getJMRIObjectsOfType(SERVER_TYPE_SENSOR);
+	getJMRIObjectsOfType(SERVER_TYPE_DISPATCH);
 }
 
 function handleSocketDataResponse(dataArray)
 {
-    if((dataArray != null) && (dataArray.length > 0))
-    {
-        for(var i in dataArray)
-            addValidServerObj(dataArray[i]);
-        
-        processValidObjects();
-    }
-    else if(dataArray == null)
-        alert("null dataArray passed to handleSocketDataResponse");
+	if((dataArray != null) && (dataArray.length > 0))
+	{
+		for(var i = 0; i < dataArray.length; i++)
+			addValidServerObj(dataArray[i]);
+
+		processValidObjects();
+	}
+	else if(dataArray == null)
+		alert("null dataArray passed to handleSocketDataResponse");
 }
 
 function handleSocketDisconnect()
@@ -38,233 +45,201 @@ function handleSocketDisconnect()
 
 function addValidServerObj(item)
 {
-    // Check to see if present and update value if it is
-    for(var i in validServerObjs)
-    {
-        if((validServerObjs[i].name == item.name) && (validServerObjs[i].type == item.type))
-        {
-            validServerObjs[i].value = item.value;
-            return;
-        }
-    }
-    
-    // Add object since it isn't present
-    validServerObjs.push(item);
+	var key = item.type + ":" + item.name;
+	if(validServerObjs[key] != null)
+		validServerObjs[key].value = item.value;
+	else
+		validServerObjs[key] = item;
+}
+
+function appendCell(row, text)
+{
+	var td = document.createElement("td");
+	td.textContent = (text == undefined ? "-" : text);
+	row.appendChild(td);
+	return td;
 }
 
 function processValidObjects()
 {
-    var addrArray = [];
-    
-    for(var i in validServerObjs)
-    {
-        dccAddr = getDCCAddr(validServerObjs[i].name);
+	var addrMap = {};
+	var objKeys = Object.keys(validServerObjs);
 
-        if(dccAddr != null)
-        {
-            if(addrArray[dccAddr] == undefined)
-                addrArray[dccAddr] = {"dccAddr":dccAddr};
-            
-            if(validServerObjs[i].type == SERVER_TYPE_DISPATCH)
-            {
-                if(validServerObjs[i].name.search("TA") == 0)
-                {
-                    if(addrArray[dccAddr].TA == undefined)
-                        addrArray[dccAddr].TA = validServerObjs[i].name;
-                    else
-                        addrArray[dccAddr].TA = addrArray[dccAddr].TA + "<br>" + validServerObjs[i].name;
-                }
-                
-                if(validServerObjs[i].name.search("BA") == 0)
-                    addrArray[dccAddr].BA = validServerObjs[i].name;
-            }
-            
-            if(validServerObjs[i].type == SERVER_TYPE_TURNOUT)
-                addrArray[dccAddr].turnout = validServerObjs[i].name;
-            
-            if(validServerObjs[i].type == SERVER_TYPE_SENSOR)
-                addrArray[dccAddr].sensor = validServerObjs[i].name;
-        }
-    }
-    
-    var docStr = '<table cellspacing="10">';
-    docStr += '<tr>'
-    docStr += '<th>Turnout</th>';
-    docStr += '<th>Sensor</th>';
-    docStr += '<th>Turnout<br>Authorization</th>';
-    docStr += '<th>Block<br>Authorization</th>';
-    docStr += '<th>Presumed<br>Use Case</th>';
-    docStr += '<th>Status</th>';
-    docStr += '</tr>'
-    
-    for(var j in addrArray)
-    {
-        var useCase = "";
-        var status = "";
+	for(var i = 0; i < objKeys.length; i++)
+	{
+		var obj = validServerObjs[objKeys[i]];
+		var dccAddr = getDCCAddr(obj.name);
 
-        if((addrArray[j].turnout != undefined) && (addrArray[j].sensor != undefined))
-        {
-            if((addrArray[j].TA != undefined) && (addrArray[j].BA != undefined))
-            {
-                useCase += "Turnout and block merged together and under dispatch control";
-                status = "OK";
-            }
-            else if(addrArray[j].TA != undefined)
-            {
-                useCase += "Turnout under dispatch control";
-                status = "WARNING: sensor is unrelated to turnout or BA variable is missing";
-            }
-            else if(addrArray[j].BA != undefined)
-            {
-                useCase += "Turnout under field control";
-                status = "WARNING: turnout is unrelated to sensor or TA variable is missing";
-            }
-            else
-            {
-                useCase += "Turnout under field control";
-                status = "WARNING: Sensor and turnout are unrelated or are missing TA/BA variables";
-            }
-        }
-        else if(addrArray[j].turnout != undefined)
-        {
-            useCase = "Turnout";
-            
-            if((addrArray[j].TA != undefined) && (addrArray[j].BA != undefined))
-            {
-                useCase += " and (related?) block under dispatch control";
-                status = "OK";
-            }
-            else if(addrArray[j].TA != undefined)
-            {
-                useCase += " under dispatch control";
-                status = "OK";
-            }
-            else if(addrArray[j].BA != undefined)
-            {
-                useCase += " under field control";
-                status = "WARNING: possibly missing TA variable since BA variable present or BA variable unnecessary";
-            }
-            else
-            {
-                useCase += " under field control";
-                status = "OK";
-            }
-        }
-        else if(addrArray[j].sensor != undefined)
-        {
-            useCase = "Block detection";
-            
-            if((addrArray[j].TA != undefined) && (addrArray[j].BA != undefined))
-            {
-                useCase += " with dispatch authorization";
-                status = "WARNING: No turnout exists but TA variable does";
-            }
-            else if(addrArray[j].TA != undefined)
-            {
-                useCase += " with dispatch authorization";
-                status = "WARNING: No turnout exists but TA variable does";
-            }
-            else if(addrArray[j].BA != undefined)
-            {
-                useCase += " with dispatch authorization";
-                status = "OK";
-            }
-            else
-            {
-                useCase += " only";
-                status = "OK";
-            }
-        }
-        else
-        {
-            useCase = "No hardware found";
-            status = "WARNING: Unnecessary TA/BA variable present";
-        }
-        
-        docStr += '<tr>'
-        docStr += '<td>' + undefinedCheck(addrArray[j].turnout) + '</td>';
-        docStr += '<td>' + undefinedCheck(addrArray[j].sensor) + '</td>';
-        docStr += '<td>' + undefinedCheck(addrArray[j].TA) + '</td>';
-        docStr += '<td>' + undefinedCheck(addrArray[j].BA) + '</td>';
-        docStr += '<td>' + useCase + '</td>';
-        docStr += '<td>' + status + '</td>';
-        docStr += '</tr>';
-    }
-    
-    docStr += '</table>';
-    
-    document.open("text/html","replace");
-    document.write('<H1>JMRI SVG Variable Helper</H1>');
-    document.write('This page is used to help identify unused or unmatched variables specified in the static JMRI tables.<P>');
-    
-    if(addrArray.length == 0)
-        document.write('Although this page connected to the JMRI server, no variables were found.<p>')
-    else
-        document.write(docStr);
-        
-    document.write('<a href="/web/svg/">Return to Top</a>');
-    document.close();
-    document.title = "JMRI SVG Variable Helper";
-}
+		if(dccAddr != null)
+		{
+			if(addrMap[dccAddr] == undefined)
+				addrMap[dccAddr] = { "dccAddr": dccAddr, "TA": [] };
 
-function undefinedCheck(x)
-{
-    return (x == undefined ? "-" : x);
-}
+			if(obj.type == SERVER_TYPE_DISPATCH)
+			{
+				if(obj.name.indexOf("TA") === 0)
+					addrMap[dccAddr].TA.push(obj.name);
 
-function getDCCAddr(objID)
-{
-    var dccMotorAddr = getDCCAddrAndMotorSubAddr(objID);
-    
-    if(dccMotorAddr != null)
-    {
-        var position = dccMotorAddr.search("\\D");
-        
-        if(position != -1)
-        return dccMotorAddr.substring(0, position);
-        
-        return dccMotorAddr;
-    }
-    else
-    {
-        console.log(objID + " was not a valid dcc address and moter sub address.");
-    }
-    
-    return null;
-}
+				if(obj.name.indexOf("BA") === 0)
+					addrMap[dccAddr].BA = obj.name;
+			}
 
-function getDCCAddrAndMotorSubAddr(objID)
-{
-    var position = objID.search("[0-9]");
-    var positionOfDot = objID.search("[.]");
-    
-    if((position != -1) && (positionOfDot == -1))
-    {
-        var lastChar = objID.substring(objID.length-1);
-        if((lastChar == 'R') || (lastChar == 'r') || (lastChar == 'N') || (lastChar == 'n'))
-        return objID.substring(position, objID.length-1);
-        
-        return objID.substring(position);
-    }
-    
-    if((position != -1) && (positionOfDot != -1))
-    return objID.substring(position, positionOfDot);
-    
-    return null;
+			if(obj.type == SERVER_TYPE_TURNOUT)
+				addrMap[dccAddr].turnout = obj.name;
+
+			if(obj.type == SERVER_TYPE_SENSOR)
+				addrMap[dccAddr].sensor = obj.name;
+		}
+	}
+
+	var output = document.getElementById("variableHelperOutput");
+	output.textContent = "";
+
+	var addrs = Object.keys(addrMap);
+	if(addrs.length === 0)
+	{
+		var p = document.createElement("p");
+		p.textContent = "Although this page connected to the JMRI server, no variables were found.";
+		output.appendChild(p);
+		return;
+	}
+
+	var table = document.createElement("table");
+	table.setAttribute("cellspacing", "10");
+
+	var thead = document.createElement("thead");
+	var headerRow = document.createElement("tr");
+	var headers = ["Turnout", "Sensor", "Turnout\nAuthorization", "Block\nAuthorization", "Presumed\nUse Case", "Status"];
+	for(var h = 0; h < headers.length; h++)
+	{
+		var th = document.createElement("th");
+		var parts = headers[h].split("\n");
+		for(var pIdx = 0; pIdx < parts.length; pIdx++)
+		{
+			if(pIdx > 0)
+				th.appendChild(document.createElement("br"));
+			th.appendChild(document.createTextNode(parts[pIdx]));
+		}
+		headerRow.appendChild(th);
+	}
+	thead.appendChild(headerRow);
+	table.appendChild(thead);
+
+	var tbody = document.createElement("tbody");
+	for(var j = 0; j < addrs.length; j++)
+	{
+		var entry = addrMap[addrs[j]];
+		var hasTA = entry.TA.length > 0;
+		var hasBA = entry.BA != undefined;
+		var useCase = "";
+		var status = "";
+
+		if((entry.turnout != undefined) && (entry.sensor != undefined))
+		{
+			if(hasTA && hasBA)
+			{
+				useCase = "Turnout and block merged together and under dispatch control";
+				status = "OK";
+			}
+			else if(hasTA)
+			{
+				useCase = "Turnout under dispatch control";
+				status = "WARNING: sensor is unrelated to turnout or BA variable is missing";
+			}
+			else if(hasBA)
+			{
+				useCase = "Turnout under field control";
+				status = "WARNING: turnout is unrelated to sensor or TA variable is missing";
+			}
+			else
+			{
+				useCase = "Turnout under field control";
+				status = "WARNING: Sensor and turnout are unrelated or are missing TA/BA variables";
+			}
+		}
+		else if(entry.turnout != undefined)
+		{
+			useCase = "Turnout";
+			if(hasTA && hasBA)
+			{
+				useCase += " and (related?) block under dispatch control";
+				status = "OK";
+			}
+			else if(hasTA)
+			{
+				useCase += " under dispatch control";
+				status = "OK";
+			}
+			else if(hasBA)
+			{
+				useCase += " under field control";
+				status = "WARNING: possibly missing TA variable since BA variable present or BA variable unnecessary";
+			}
+			else
+			{
+				useCase += " under field control";
+				status = "OK";
+			}
+		}
+		else if(entry.sensor != undefined)
+		{
+			useCase = "Block detection";
+			if(hasTA)
+			{
+				useCase += " with dispatch authorization";
+				status = "WARNING: No turnout exists but TA variable does";
+			}
+			else if(hasBA)
+			{
+				useCase += " with dispatch authorization";
+				status = "OK";
+			}
+			else
+			{
+				useCase += " only";
+				status = "OK";
+			}
+		}
+		else
+		{
+			useCase = "No hardware found";
+			status = "WARNING: Unnecessary TA/BA variable present";
+		}
+
+		var tr = document.createElement("tr");
+		appendCell(tr, entry.turnout);
+		appendCell(tr, entry.sensor);
+
+		var taTd = document.createElement("td");
+		if(!hasTA)
+		{
+			taTd.textContent = "-";
+		}
+		else
+		{
+			for(var t = 0; t < entry.TA.length; t++)
+			{
+				if(t > 0)
+					taTd.appendChild(document.createElement("br"));
+				taTd.appendChild(document.createTextNode(entry.TA[t]));
+			}
+		}
+		tr.appendChild(taTd);
+
+		appendCell(tr, entry.BA);
+		appendCell(tr, useCase);
+		appendCell(tr, status);
+		tbody.appendChild(tr);
+	}
+
+	table.appendChild(tbody);
+	output.appendChild(table);
 }
 
 function setPanelStatus(x)
 {
 }
-
-var cookiesDefined = [];
-
 </script>
-
-<H1>JMRI SVG Variable Helper</H1>
-This page is used to help identify unused or unmatched variables specified in the static JMRI tables.<P>
-The script has not been able to connect to the JMRI server.<P>
-<a href="/web/svg/">Return to Top</a>
 
 </body>
 </html>

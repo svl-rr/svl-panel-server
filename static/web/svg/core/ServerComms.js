@@ -263,44 +263,6 @@ function ServerObject(objectName, objectType, objectValue)
     this.useUserName = false;
     this.type=objectType;
 	this.value=objectValue;
-	
-    this.getName=getName;
-	this.getType=getType;
-	this.getValue=getValue;
-	
-	this.setName=setName;
-	this.setType=setType;
-	this.setValue=setValue;
-}
-
-function getName()
-{
-	return this.name;
-}
-
-function setName(objectName)
-{
-	this.name=objectName;
-}
-
-function getType()
-{
-	return this.type;
-}
-
-function setType(objectType)
-{
-	this.type=objectType;
-}
-
-function getValue()
-{
-	return this.value;
-}
-
-function setValue(objectValue)
-{
-	this.value=objectValue;
 }
 
 function getJMRIObjects()
