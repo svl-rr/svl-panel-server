@@ -1,45 +1,107 @@
-function setSensorState(sensorID, sensorState)
+var fieldSensorElementsByKey = null;
+
+function resetFieldSensorCache()
 {
-    if(sensorState == undefined)
+	fieldSensorElementsByKey = null;
+}
+
+function addFieldSensorElement(key, elem)
+{
+	if (!key || elem == null)
 		return;
 
-	var strokeColor = (sensorState == JMRI_SENSOR_ACTIVE) ? "red" : "white";
+	var list = fieldSensorElementsByKey[key];
+	if (list == null)
+	{
+		list = [];
+		fieldSensorElementsByKey[key] = list;
+	}
+	if (list.indexOf(elem) === -1)
+		list.push(elem);
+}
 
-	// Search for any blocks with this as a class name component.
-	var elements = svgDocument.getElementsByClassName(sensorID);
-	for (var i = 0; i < elements.length; i++) {
-		var element = elements[i];
+function buildFieldSensorCache()
+{
+	fieldSensorElementsByKey = {};
+	if (svgDocument == null)
+		return;
 
-		// Require the "sensor" class on this element.
-		if (element.classList.contains("sensor")) {
-			setStyleSubAttribute(element, "stroke", strokeColor);
+	var sensorElements = svgDocument.getElementsByClassName("sensor");
+	for (var i = 0; i < sensorElements.length; i++)
+	{
+		var elem = sensorElements[i];
+		var classesStr = elem.getAttribute("class");
+		if (!classesStr)
+			continue;
+
+		var classes = classesStr.split(" ");
+		for (var c = 0; c < classes.length; c++)
+		{
+			var cls = classes[c];
+			if (cls && cls !== "sensor")
+				addFieldSensorElement(cls, elem);
 		}
 	}
 
-	if (sensorID.indexOf("LS") == 0) {
-		// like "block123"
-		sensorID = sensorID.replace("LS", "block");
+	var pathElements = svgDocument.getElementsByTagName("path");
+	for (var j = 0; j < pathElements.length; j++)
+	{
+		var pathElem = pathElements[j];
+		if (pathElem.id && pathElem.id.indexOf("block") === 0)
+			addFieldSensorElement(pathElem.id, pathElem);
+
+		var pathClassesStr = pathElem.getAttribute("class");
+		if (!pathClassesStr)
+			continue;
+
+		var pathClasses = pathClassesStr.split(" ");
+		for (var k = 0; k < pathClasses.length; k++)
+		{
+			if (pathClasses[k].indexOf("block") === 0)
+				addFieldSensorElement(pathClasses[k], pathElem);
+		}
 	}
-	if (typeof DEBUG !== "undefined" && DEBUG) {
-		console.log("Trying sensorID ", sensorID, "as a class name");
+}
+
+function setSensorState(sensorID, sensorState)
+{
+	if (sensorState == undefined)
+		return false;
+
+	if (fieldSensorElementsByKey == null)
+		buildFieldSensorCache();
+
+	var strokeColor = (sensorState == JMRI_SENSOR_ACTIVE) ? "red" : "white";
+	var matched = false;
+	var seenElems = [];
+
+	function updateForKey(key)
+	{
+		var list = fieldSensorElementsByKey[key];
+		if (list == null)
+			return;
+
+		for (var i = 0; i < list.length; i++)
+		{
+			var elem = list[i];
+			if (seenElems.indexOf(elem) === -1)
+			{
+				seenElems.push(elem);
+				setStyleSubAttribute(elem, "stroke", strokeColor);
+				matched = true;
+			}
+		}
 	}
 
-	// Some block segments may be identified by class name.
-	// This is because some panels have multi-segment blocks.
-	var blockPaths = svgDocument.getElementsByClassName(sensorID);
-	for (var i = 0; i < blockPaths.length; i++) {
-		setStyleSubAttribute(blockPaths[i], "stroke", strokeColor);
+	updateForKey(sensorID);
+
+	if (sensorID.indexOf("LS") === 0)
+	{
+		var blockKey = sensorID.replace("LS", "block");
+		if (typeof DEBUG !== "undefined" && DEBUG)
+			console.log("Trying sensorID", blockKey, "in field sensor cache");
+		updateForKey(blockKey);
 	}
 
-	// Search for any blocks with this as the ID.
-	if (typeof DEBUG !== "undefined" && DEBUG) {
-		console.log("Trying", sensorID, "as an element ID");
-	}
-	var blockElement = svgDocument.getElementById(sensorID);
-
-	if (blockElement == null) {
-		return;
-	}
-
-	setStyleSubAttribute(blockElement, "stroke", strokeColor);
+	return matched;
 }

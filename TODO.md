@@ -65,3 +65,15 @@ Tracked items from the code review of `static/web/svg/` plus existing inline TOD
   - Standardize SVG `<script xlink:href="...">` paths across `static/web/svg/userPanels/*.svg` (e.g., `Cavanaugh.svg` L28 mixes `/web/svg/core/FieldPanelCommon.js` with `../core/ServerComms.js`).
   - `static/web/svg/core/PanelSetup.html` (L17–L23): replace `document.write` with DOM builders.
 - [ ] **Remove LocoNet sensor hacky mapping once all LocoNet sensors are gone** *(existing TODO)* — `static/web/svg/core/DispatchCommon.js` (L130).
+
+## 5. Pass 2 Optimizations & Cleanup
+
+- [x] **Fix & deduplicate `getPanelObjectsToUpdate()`** — `static/web/svg/core/PanelCommon.js`: replace `parallelGetHash = []` with `seenRequests = {}` across all request types, and restrict `signalHead` subscription to `SIGNALHEAD_*` classes so `"flashing"` is never subscribed as a JMRI memory variable.
+- [x] **Fix & modernize `JMRIVariableHelper.html`** — `static/web/svg/core/JMRIVariableHelper.html`: load `ServerComms.js` and `PanelCommon.js` via relative paths, remove duplicated `getDCCAddr*` / `setPanelStatus` / `cookiesDefined`, key `validServerObjs` by `type:name`, fix implicit global `dccAddr`, and replace `document.open/write/close` with DOM updates inside `#variableHelperOutput`.
+- [x] **Cache field sensor elements in `FieldPanelCommon.js`** — `static/web/svg/core/FieldPanelCommon.js`: build `fieldSensorElementsByKey` once and return `true`/`false` from `setSensorState()` to eliminate 6 live DOM queries per sensor update.
+- [x] **Cache dispatch block elements & single-pass `<text>` scan** — `static/web/svg/core/DispatchCommon.js`: scan `<text>` elements once in `dispatchInit()`, cache `dispatchBlockElemIDsByNum`, and reuse it in `setDispatchAuthorization()` and `getCommonDispatchStates()`.
+- [x] **Precompile regexes in `getDCCAddr*` helpers** — `static/web/svg/core/PanelCommon.js`: use `REGEX_DIGIT`, `REGEX_NON_DIGIT`, and `indexOf` instead of recompiling string regexes on every call.
+- [x] **Move instance methods to prototypes & drop unused getters/setters** — `static/web/svg/core/ServerComms.js` (drop unused `ServerObject` getters/setters) and `static/web/svg/core/PanelCommon.js` (move `PanelTurnout`, `BlockSensor`, and `Cookie` methods to `.prototype`).
+- [x] **Data-driven style map for `setDispatchSVGLowLevel`** — `static/web/svg/core/DispatchCommon.js`: replace the 7-branch `if/else if` with `DISPATCH_STATE_STYLES`.
+- [x] **Gate remaining startup/reconnect `console.log`s behind `DEBUG`** — `static/web/svg/core/PanelCommon.js` (`registerBlockSensor` and `getPanelObjectsToUpdate`).
+- [ ] **Audit legacy `static/web/svg/test/` directory** — confirm whether standalone prototypes (`cavanaugh.html`, `clock.html`, `test.html`, `panel.js`, `panel.css`, `DispatchNorthNewLED.svg`) are still needed.

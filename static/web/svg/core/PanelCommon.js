@@ -44,6 +44,9 @@ var SERVER_NAME_MAINLINELOCKED = "MAINLINE_LOCKED";
 
 var connectedBackgroundColor = null;
 
+var REGEX_DIGIT = /[0-9]/;
+var REGEX_NON_DIGIT = /\D/;
+
 var cookiesDefined = [
     new Cookie("disableMainlinePanelLinks", "true", "If set, this field will disable panel links on the mainline link layer of a panel. It is to be used for panels affixed to a particular location of a layout and adjacent panel browsing is not desired."),
     new Cookie("disableIndustrialPanelLinks", "true", "If set, this field will disable panel links on the industry link layer of a panel. It is to be used for panels affixed to a particular location of a layout and adjacent panel browsing is not desired."),
@@ -84,13 +87,6 @@ function PanelTurnout(normalRouteID, divergingRouteID)
 {
     this.normalRouteID = normalRouteID;
     this.divergingRouteID = divergingRouteID;
-	
-	this.getInstanceID=getInstanceID;
-    this.getDCCID=getDCCID;
-    this.getAsServerObject= getAsServerTurnoutObject;
-    this.getSVGState=getSVGState;
-    this.setSVGState=setSVGState;
-    this.doesTurnoutAllowMultipleAuthorizations=doesTurnoutAllowMultipleAuthorizations;
     this.allowMultipleNormalAuthorizations = false;
     this.allowMultipleReverseAuthorizations = false;
     
@@ -153,10 +149,10 @@ function PanelTurnout(normalRouteID, divergingRouteID)
     }*/
 }
 
-function doesTurnoutAllowMultipleAuthorizations(elemID)
+PanelTurnout.prototype.doesTurnoutAllowMultipleAuthorizations = function(elemID)
 {
     return (getDCCAddrRoute(elemID) == 'R' ? this.allowMultipleReverseAuthorizations : this.allowMultipleNormalAuthorizations);
-}
+};
 
 function checkTurnoutOnClick(elem)
 {    
@@ -206,7 +202,7 @@ function checkOpacity(parentElem)
     }
 }
 
-function getSVGState()
+PanelTurnout.prototype.getSVGState = function()
 {
     var normalElem = this.normalElem;
     
@@ -221,9 +217,9 @@ function getSVGState()
     }
     
     return null;
-}
+};
 
-function setSVGState(newRoute)
+PanelTurnout.prototype.setSVGState = function(newRoute)
 {    
     var normalElem = this.normalElem;
     var divergingElem = this.divergingElem;
@@ -262,7 +258,7 @@ function setSVGState(newRoute)
         newSelElem.setAttribute("pointer-events", "visiblePainted");
         nonSelElem.setAttribute("pointer-events", "visiblePainted");
     }
-}
+};
 
 function getPanelTurnoutFromElemID(elemID)
 {
@@ -278,25 +274,25 @@ function getPanelTurnoutFromDCCAddr(dccAddr)
 /* [String] getInstanceID()
  * Return id field of PanelTurnout
  */
-function getInstanceID()
+PanelTurnout.prototype.getInstanceID = function()
 {
 	return getDCCAddrAndMotorSubAddr(this.normalRouteID);
-}
+};
 
-function getDCCID()
+PanelTurnout.prototype.getDCCID = function()
 {
 	return getDCCAddr(this.normalRouteID);
-}
+};
 
 /* [ServerObject] getAsServerTurnoutObject()
  * Return PanelTurnout as a server object, preset as a get (null state)
  */
-function getAsServerTurnoutObject()
+PanelTurnout.prototype.getAsServerObject = function()
 {
     var turnoutAddr = this.getDCCID();
     
     return new ServerObject(JMRI_TURNOUT_OBJID_PREFIX + turnoutAddr, SERVER_TYPE_TURNOUT, getTurnoutState(turnoutAddr));
-}
+};
 
 function isPhysicalTurnout(turnoutName)
 {
@@ -312,24 +308,12 @@ function isPhysicalTurnout(turnoutName)
 function BlockSensor(id)
 {
 	this.id=id;
-	
-    this.getAsServerObject=getAsServerSensorObject;
-        
-    // Make sure title element matches the object ID
-    //addElementTitle(id, id);
-    
-    /*if(console != undefined)
-    {
-        console.log("Created turnout: " + id);
-        console.warn("Krikey: a warning: " + id);
-        console.error("jeepers an error");
-    }*/
 }
 
-function getAsServerSensorObject()
+BlockSensor.prototype.getAsServerObject = function()
 {    
     return new ServerObject(JMRI_SENSOR_OBJID_PREFIX + this.id, SERVER_TYPE_SENSOR, null);
-}
+};
 
 function registerBlockSensor(token, source)
 {
@@ -340,7 +324,8 @@ function registerBlockSensor(token, source)
     if(blocksOnPanel[jmriSensorName] != undefined)
         return;
 
-    console.log("panel monitors sensor " + jmriSensorName + " (" + source + ")");
+    if(typeof DEBUG !== "undefined" && DEBUG)
+        console.log("panel monitors sensor " + jmriSensorName + " (" + source + ")");
     blocksOnPanel[jmriSensorName] = new BlockSensor(jmriSensorName);
 }
 
@@ -822,37 +807,37 @@ function executePanelStateChangeRequestsLowLevel(setArray, honorMainlineLock)
 function getPanelObjectsToUpdate()
 {
     var serverGetArray = new Array();
+    var seenRequests = {};
 
-    var parallelGetHash = [];
+    function addUniqueRequest(obj)
+    {
+        if(obj == null)
+            return;
+
+        var key = obj.type + ":" + (obj.useUserName ? "u:" : "") + obj.name;
+        if(!seenRequests[key])
+        {
+            seenRequests[key] = true;
+            serverGetArray.push(obj);
+        }
+    }
     
-    // Create the array of server items we want an update on...use a parallel hash to find duplicate motor ids and remove them
+    // Create the array of server items we want an update on...use seenRequests to deduplicate
     for(var i = 0; i < turnoutsOnPanel.length; i++)
     {
-        var nextObject = turnoutsOnPanel[i].getAsServerObject();
-        
-        if(parallelGetHash[nextObject.name] == undefined)
-        {
-            parallelGetHash[nextObject.name] = nextObject;
-            serverGetArray.push(nextObject);
-        }
+        addUniqueRequest(turnoutsOnPanel[i].getAsServerObject());
     }
     
     for(var blockName in blocksOnPanel)
     {
-        var nextObject = blocksOnPanel[blockName].getAsServerObject();
-        
-        if(parallelGetHash[nextObject.name] == undefined)
-        {
-            parallelGetHash[nextObject.name] = nextObject;
-            serverGetArray.push(nextObject);
-        }
+        addUniqueRequest(blocksOnPanel[blockName].getAsServerObject());
     }
 
     // Also get the dispatching mode
-    serverGetArray.push(new ServerObject(SERVER_NAME_MAINLINELOCKED, SERVER_TYPE_DISPATCH));
+    addUniqueRequest(new ServerObject(SERVER_NAME_MAINLINELOCKED, SERVER_TYPE_DISPATCH));
 
     // And the signaling mode
-    serverGetArray.push(new ServerObject(SERVER_NAME_DISPATCH_SIGNALING_ENABLED, SERVER_TYPE_DISPATCH));
+    addUniqueRequest(new ServerObject(SERVER_NAME_DISPATCH_SIGNALING_ENABLED, SERVER_TYPE_DISPATCH));
 
     // Get dispatching items if this is a dispatching panel
     if(typeof getCommonDispatchStates == 'function')
@@ -860,7 +845,7 @@ function getPanelObjectsToUpdate()
         var commonDispatchStates = getCommonDispatchStates();
         
         for(var cds = 0; cds < commonDispatchStates.length; cds++)
-            serverGetArray.push(commonDispatchStates[cds]);            
+            addUniqueRequest(commonDispatchStates[cds]);
     }
 
     // Get panel specific items
@@ -869,19 +854,18 @@ function getPanelObjectsToUpdate()
         var panelSpecificStates = getPanelSpecificStates();
         
         for(var pss = 0; pss < panelSpecificStates.length; pss++)
-            serverGetArray.push(panelSpecificStates[pss]);      
+            addUniqueRequest(panelSpecificStates[pss]);
     }
 
-    // Also listen to updates on any "SIGNAL_*" element classes.
+    // Also listen to updates on any "SIGNALHEAD_*" element classes.
     var signalHeadElements = svgDocument.getElementsByClassName('signalHead');
     for (var shIdx = 0; shIdx < signalHeadElements.length; shIdx++) {
         var signalHead = signalHeadElements[shIdx];
         var classesStr = signalHead.getAttribute("class");
-        var classes = classesStr.split(" ");
+        var classes = classesStr ? classesStr.split(" ") : [];
         for (var cIdx = 0; cIdx < classes.length; cIdx++) {
-            if (classes[cIdx] != 'signalHead') {
-                //console.log("Watching signalHead memory var " + classes[cIdx]);
-                serverGetArray.push(new ServerObject(classes[cIdx], SERVER_TYPE_DISPATCH));
+            if (classes[cIdx].indexOf("SIGNALHEAD_") == 0) {
+                addUniqueRequest(new ServerObject(classes[cIdx], SERVER_TYPE_DISPATCH));
             }
         }
         signalHead.setAttribute("style", "fill:black");
@@ -891,11 +875,13 @@ function getPanelObjectsToUpdate()
     for (var sIdx = 0; sIdx < userNameSensorElements.length; sIdx++) {
         var sensorElement = userNameSensorElements[sIdx];
         var classesStr = sensorElement.getAttribute("class");
-        var classes = classesStr.split(" ");
+        var classes = classesStr ? classesStr.split(" ") : [];
         for (var cIdx = 0; cIdx < classes.length; cIdx++) {
-            if (classes[cIdx] != 'sensor') {
-                console.log("Watching sensor with JMRI userName " + classes[cIdx], sensorElement);
-                serverGetArray.push(new UserNameServerObject(classes[cIdx], SERVER_TYPE_SENSOR));
+            if (classes[cIdx] != 'sensor' && classes[cIdx] !== '') {
+                if (typeof DEBUG !== "undefined" && DEBUG) {
+                    console.log("Watching sensor with JMRI userName " + classes[cIdx], sensorElement);
+                }
+                addUniqueRequest(new UserNameServerObject(classes[cIdx], SERVER_TYPE_SENSOR));
             }
         }
     }
@@ -1386,7 +1372,7 @@ function isOnMainlineLayer(obj)
  */
 function getPanelObjType(objID)
 {
-	var position = objID.search("[0-9]");
+	var position = objID.search(REGEX_DIGIT);
 	
 	if(position != -1)
 		return objID.substring(0, position);
@@ -1402,8 +1388,8 @@ function getPanelObjType(objID)
  */
 function getDCCAddrAndMotorSubAddr(objID)
 {
-	var position = objID.search("[0-9]");
-	var positionOfDot = objID.search("[.]");
+	var position = objID.search(REGEX_DIGIT);
+	var positionOfDot = objID.indexOf(".");
     
 	if((position != -1) && (positionOfDot == -1))
     {
@@ -1422,7 +1408,7 @@ function getDCCAddrAndMotorSubAddr(objID)
 
 function getDCCAddrRoute(objID)
 {
-	var positionOfDot = objID.search("[.]");
+	var positionOfDot = objID.indexOf(".");
     
     if(positionOfDot != -1)
     {
@@ -1443,7 +1429,7 @@ function getDCCAddrRoute(objID)
         
         if(dccMotorAddr != null)
         {
-            var position = objID.search(dccMotorAddr);
+            var position = objID.indexOf(dccMotorAddr);
         
             if(position != -1)
             {
@@ -1476,7 +1462,7 @@ function getDCCAddr(objID)
 	
     if(dccMotorAddr != null)
     {
-        var position = dccMotorAddr.search("\\D");
+        var position = dccMotorAddr.search(REGEX_NON_DIGIT);
 	
         if(position != -1)
             return dccMotorAddr.substring(0, position);
@@ -1503,7 +1489,7 @@ function getMotorSubAddr(objID)
 	
 	if(dccMotorAddr != null)
 	{
-		var position = dccMotorAddr.search("\\D");
+		var position = dccMotorAddr.search(REGEX_NON_DIGIT);
 		
 		if(position != -1)
 			return dccMotorAddr.substring(position);
@@ -1532,20 +1518,14 @@ function Cookie(cname, defaultValue, explanation)
     this.defaultValue = defaultValue;
     this.explanation = explanation;
     this.path = "path=" + cpath;
-    
-    this.getCookie = getCookie;
-    this.setCookie = setCookie;
-    this.deleteCookie = deleteCookie;
-    
-    this.isSet = isSet;
 }
 
-function isSet()
+Cookie.prototype.isSet = function()
 {
     return this.getCookie() == this.defaultValue;
-}
+};
 
-function getCookie()
+Cookie.prototype.getCookie = function()
 {
     if (document.cookie == undefined) {
         return "";
@@ -1558,17 +1538,17 @@ function getCookie()
         if (c.indexOf(cname)==0) return c.substring(cname.length,c.length);
     }
     return "";
-}
+};
 
-function setCookie(exdays)
+Cookie.prototype.setCookie = function(exdays)
 {
     var d = new Date();
     d.setTime(d.getTime()+(exdays*24*60*60*1000));
     var expires = "expires="+d.toGMTString();
     document.cookie = this.name + "=" + this.defaultValue + "; " + expires + "; " + this.path;
-}
+};
 
-function deleteCookie()
+Cookie.prototype.deleteCookie = function()
 {
     this.setCookie(-1);
-}
+};
