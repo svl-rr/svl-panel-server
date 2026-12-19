@@ -3,9 +3,9 @@
 <layout-config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://jmri.org/xml/schema/layout-5-5-5.xsd">
   <jmriversion>
     <major>5</major>
-    <minor>17</minor>
-    <test>4</test>
-    <modifier>plus</modifier>
+    <minor>19</minor>
+    <test>2</test>
+    <modifier />
   </jmriversion>
   <sensors class="jmri.jmrix.openlcb.configurexml.OlcbSensorManagerXml">
     <sensor inverted="false">
@@ -1839,7 +1839,7 @@
     <memory value="{&quot;cvStatus&quot;: &quot;addr 3155L: horn honked 3 times.&quot;, &quot;lastId&quot;: &quot;add-mwgzblckv0k1&quot;, &quot;error&quot;: &quot;&quot;, &quot;lead&quot;: &quot;4603L&quot;, &quot;editing&quot;: true, &quot;can&quot;: {&quot;add&quot;: true, &quot;read&quot;: true, &quot;release&quot;: true, &quot;refresh&quot;: true, &quot;remove&quot;: true, &quot;assign&quot;: true, &quot;clearCv19&quot;: true}, &quot;muStatus&quot;: &quot;(idle)&quot;, &quot;v&quot;: 1, &quot;members&quot;: [{&quot;f0&quot;: false, &quot;reverse&quot;: true, &quot;long&quot;: true, &quot;node&quot;: &quot;06.01.00.00.CC.53&quot;, &quot;name&quot;: &quot;3155 (3155L)&quot;, &quot;addr&quot;: 3155}], &quot;muModes&quot;: [&quot;(don't change)&quot;, &quot;Solo Unit&quot;, &quot;Coupled at Rear&quot;, &quot;Coupled at Front&quot;, &quot;Middle Unit&quot;], &quot;connection&quot;: 0, &quot;connections&quot;: [&quot;LCC Throttle (M)&quot;, &quot;LCC (N)&quot;], &quot;status&quot;: &quot;Enabled.&quot;, &quot;ts&quot;: 1794697269348}">
       <systemName>IMCS105_STATE</systemName>
     </memory>
-    <memory value="3:01 PM">
+    <memory value="9:07 PM">
       <systemName>IMCURRENTTIME</systemName>
     </memory>
     <memory value="17">
@@ -1932,19 +1932,19 @@
     <memory value="">
       <systemName>IMS8</systemName>
     </memory>
-    <memory value="FLASHING_RED">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_BAKERSFIELD_TO_EAGLE_LOWER</systemName>
     </memory>
     <memory value="RED">
       <systemName>IMSIGNALHEAD_BAKERSFIELD_TO_EAGLE_UPPER</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_BRANCH_TO_DAYTON</systemName>
     </memory>
     <memory value="RED">
       <systemName>IMSIGNALHEAD_DAYTON_INTERCHANGE_TO_EAGLE</systemName>
     </memory>
-    <memory value="GREEN">
+    <memory value="FLASHING_YELLOW">
       <systemName>IMSIGNALHEAD_DAYTON_MAIN_TO_EAGLE</systemName>
     </memory>
     <memory value="RED">
@@ -1959,16 +1959,16 @@
     <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_EAGLE_TO_DAYTON_UPPER</systemName>
     </memory>
-    <memory value="RED">
+    <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_EAGLE_TO_EBBETTS_LOWER</systemName>
     </memory>
-    <memory value="FLASHING_YELLOW">
+    <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_EAGLE_TO_EBBETTS_UPPER</systemName>
     </memory>
-    <memory value="RED">
+    <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_EBBETS_TO_FRYTON_LOWER</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_EBBETS_TO_FRYTON_UPPER</systemName>
     </memory>
     <memory value="RED">
@@ -1983,13 +1983,13 @@
     <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_FRYTON_MAIN_NB_UPPER</systemName>
     </memory>
-    <memory value="GREEN">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_FRYTON_MAIN_TO_EBBETS</systemName>
     </memory>
-    <memory value="RED">
+    <memory value="GREEN">
       <systemName>IMSIGNALHEAD_FRYTON_MAIN_TO_GREELEY</systemName>
     </memory>
-    <memory value="RED">
+    <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_FRYTON_SIDING_TO_EBBETS</systemName>
     </memory>
     <memory value="RED">
@@ -2001,46 +2001,46 @@
     <memory value="RED">
       <systemName>IMSIGNALHEAD_GREELEY_TO_FRYTON_LOWER</systemName>
     </memory>
-    <memory value="GREEN">
+    <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_GREELEY_TO_FRYTON_UPPER</systemName>
     </memory>
-    <memory value="FLASHING_GREEN">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_GREELEY_TO_HALLELUJAH_LOWER</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="FLASHING_YELLOW">
       <systemName>IMSIGNALHEAD_GREELEY_TO_HALLELUJAH_UPPER</systemName>
     </memory>
     <memory value="RED">
       <systemName>IMSIGNALHEAD_HALLELUJAH_TO_GREELEY_LOWER</systemName>
     </memory>
-    <memory value="RED">
+    <memory value="FLASHING_YELLOW">
       <systemName>IMSIGNALHEAD_HALLELUJAH_TO_GREELEY_UPPER</systemName>
     </memory>
-    <memory value="GREEN">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_HALLELUJAH_TO_IGO_LOWER</systemName>
     </memory>
-    <memory value="RED">
+    <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_HALLELUJAH_TO_IGO_UPPER</systemName>
     </memory>
     <memory value="RED">
       <systemName>IMSIGNALHEAD_HEMET_DWARF</systemName>
     </memory>
-    <memory value="FLASHING_RED">
+    <memory value="GREEN">
       <systemName>IMSIGNALHEAD_IGO_TO_HALLELUJAH_NB_MAIN</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_IGO_TO_HALLELUJAH_SB_MAIN</systemName>
     </memory>
     <memory value="RED">
       <systemName>IMSIGNALHEAD_IGO_TO_JACKSONVILLE_FRONT_LOWER</systemName>
     </memory>
-    <memory value="FLASHING_YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_IGO_TO_JACKSONVILLE_FRONT_UPPER</systemName>
     </memory>
     <memory value="GREEN">
       <systemName>IMSIGNALHEAD_IGO_TO_JACKSONVILLE_NB</systemName>
     </memory>
-    <memory value="FLASHING_RED">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_IGO_TO_JACKSONVILLE_REAR_LOWER</systemName>
     </memory>
     <memory value="RED">
@@ -2052,25 +2052,25 @@
     <memory value="RED">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_SIDING_TO_IGO_DWARF</systemName>
     </memory>
-    <memory value="FLASHING_YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_TO_IGO_FRONT</systemName>
     </memory>
     <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_TO_IGO_REAR_LOWER</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_TO_IGO_REAR_UPPER</systemName>
     </memory>
     <memory value="RED">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_TO_JERICHO_FRONT_LOWER</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_TO_JERICHO_FRONT_UPPER</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_TO_JERICHO_REAR_LOWER</systemName>
     </memory>
-    <memory value="YELLOW">
+    <memory value="RED">
       <systemName>IMSIGNALHEAD_JACKSONVILLE_TO_JERICHO_REAR_UPPER</systemName>
     </memory>
     <memory value="RED">
@@ -2082,7 +2082,7 @@
     <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_JERICHO_NB_TO_KAOS_UPPER</systemName>
     </memory>
-    <memory value="GREEN">
+    <memory value="FLASHING_RED">
       <systemName>IMSIGNALHEAD_JERICHO_TO_JACKSONVILLE_FRONT</systemName>
     </memory>
     <memory value="RED">
@@ -2109,7 +2109,7 @@
     <memory value="GREEN">
       <systemName>IMSIGNALHEAD_KALAMAZOO_FRONT_TO_JERICO_UPPER</systemName>
     </memory>
-    <memory value="GREEN">
+    <memory value="YELLOW">
       <systemName>IMSIGNALHEAD_KALAMAZOO_TO_KAOS_FRONT</systemName>
     </memory>
     <memory value="RED">
@@ -3863,104 +3863,104 @@
   <filehistory>
     <operation>
       <type>app</type>
-      <date>Sat Nov 14 12:47:38 PST 2026</date>
-      <filename>PanelPro (v5.17.4)</filename>
+      <date>Fri Dec 18 20:52:21 PST 2026</date>
+      <filename>PanelPro (v5.19.2)</filename>
     </operation>
     <operation>
       <type>Load OK</type>
-      <date>Sat Nov 14 12:47:39 PST 2026</date>
+      <date>Fri Dec 18 20:52:22 PST 2026</date>
       <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
       <filehistory>
         <operation>
           <type>app</type>
-          <date>Fri Nov 13 17:02:49 PST 2026</date>
+          <date>Sat Nov 14 12:47:38 PST 2026</date>
           <filename>PanelPro (v5.17.4)</filename>
         </operation>
         <operation>
           <type>Load OK</type>
-          <date>Fri Nov 13 17:02:50 PST 2026</date>
+          <date>Sat Nov 14 12:47:39 PST 2026</date>
           <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
           <filehistory>
             <operation>
               <type>app</type>
-              <date>Fri Nov 06 20:56:25 PST 2026</date>
+              <date>Fri Nov 13 17:02:49 PST 2026</date>
               <filename>PanelPro (v5.17.4)</filename>
             </operation>
             <operation>
               <type>Load OK</type>
-              <date>Fri Nov 06 20:56:26 PST 2026</date>
+              <date>Fri Nov 13 17:02:50 PST 2026</date>
               <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
               <filehistory>
                 <operation>
                   <type>app</type>
-                  <date>Fri Oct 23 17:09:26 PDT 2026</date>
+                  <date>Fri Nov 06 20:56:25 PST 2026</date>
                   <filename>PanelPro (v5.17.4)</filename>
                 </operation>
                 <operation>
                   <type>Load OK</type>
-                  <date>Fri Oct 23 17:09:27 PDT 2026</date>
+                  <date>Fri Nov 06 20:56:26 PST 2026</date>
                   <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
                   <filehistory>
                     <operation>
                       <type>app</type>
-                      <date>Fri Sep 18 18:49:39 PDT 2026</date>
-                      <filename>PanelPro (v5.17.3)</filename>
+                      <date>Fri Oct 23 17:09:26 PDT 2026</date>
+                      <filename>PanelPro (v5.17.4)</filename>
                     </operation>
                     <operation>
                       <type>Load OK</type>
-                      <date>Fri Sep 18 18:49:42 PDT 2026</date>
+                      <date>Fri Oct 23 17:09:27 PDT 2026</date>
                       <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
                       <filehistory>
                         <operation>
                           <type>app</type>
-                          <date>Sat Aug 29 09:30:54 PDT 2026</date>
-                          <filename>PanelPro (v5.17.2)</filename>
+                          <date>Fri Sep 18 18:49:39 PDT 2026</date>
+                          <filename>PanelPro (v5.17.3)</filename>
                         </operation>
                         <operation>
                           <type>Load OK</type>
-                          <date>Sat Aug 29 09:30:56 PDT 2026</date>
+                          <date>Fri Sep 18 18:49:42 PDT 2026</date>
                           <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
                         </operation>
                         <operation>
                           <type>Store</type>
-                          <date>Sat Aug 29 15:00:50 PDT 2026</date>
-                          <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
+                          <date>Fri Sep 18 22:43:05 PDT 2026</date>
+                          <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config_new.xml</filename>
                         </operation>
                       </filehistory>
                     </operation>
                     <operation>
                       <type>Store</type>
-                      <date>Fri Sep 18 22:43:05 PDT 2026</date>
-                      <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config_new.xml</filename>
+                      <date>Fri Oct 23 21:24:41 PDT 2026</date>
+                      <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
                     </operation>
                   </filehistory>
                 </operation>
                 <operation>
                   <type>Store</type>
-                  <date>Fri Oct 23 21:24:41 PDT 2026</date>
+                  <date>Fri Nov 06 21:29:20 PST 2026</date>
                   <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
                 </operation>
               </filehistory>
             </operation>
             <operation>
               <type>Store</type>
-              <date>Fri Nov 06 21:29:20 PST 2026</date>
+              <date>Sat Nov 14 08:54:05 PST 2026</date>
               <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
             </operation>
           </filehistory>
         </operation>
         <operation>
           <type>Store</type>
-          <date>Sat Nov 14 08:54:05 PST 2026</date>
+          <date>Sat Nov 14 15:01:10 PST 2026</date>
           <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
         </operation>
       </filehistory>
     </operation>
     <operation>
       <type>Store</type>
-      <date>Sat Nov 14 15:01:10 PST 2026</date>
+      <date>Fri Dec 18 21:07:41 PST 2026</date>
       <filename>/Users/svl/Documents/GitHub/svl-panel-server/svl-config.xml</filename>
     </operation>
   </filehistory>
-  <!--Written by JMRI version 5.17.4plus+jenkins+20261023T0320Z+R5b20af86093 on Sat Nov 14 15:01:10 PST 2026-->
+  <!--Written by JMRI version 5.19.2+R4a5b5e49 on Fri Dec 18 21:07:41 PST 2026-->
 </layout-config>
